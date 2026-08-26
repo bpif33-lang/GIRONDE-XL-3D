@@ -1,0 +1,15 @@
+{
+  "SERVICES_OPEN_DATA": [
+    "constants-3d",
+    "copernicus-o2",
+    "copernicus-temp",
+    "hub-eau-3d",
+    "magest",
+    "open-meteo"
+  ],
+  "SIMULATION_VIGILANCE": {
+    "Hydraulique": 0,
+    "Qualité_de_l'eau": 0
+  },
+  "SIMULATION_TYPE": "3D"
+}

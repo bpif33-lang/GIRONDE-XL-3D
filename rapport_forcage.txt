@@ -1,0 +1,45 @@
+[32m[OK] Données téléchargées pour : open-meteo dans paramètres atmosphériques[0m
+Valeur par défaut pour Magest du paramètre salinité garonne = 0.15
+Valeur par défaut pour Magest du paramètre température garonne = 12.0
+Valeur par défaut pour Magest du paramètre dioxygène garonne = 11.0
+Valeur par défaut pour Magest du paramètre salinité dordogne = 0.1
+Valeur par défaut pour Magest du paramètre température dordogne = 12.0
+Valeur par défaut pour Magest du paramètre dioxygène dordogne = 11.0
+[32m[OK] Données téléchargées pour : magest dans frontière liquide[0m
+[32m[OK] Données téléchargées pour : constants-3d dans frontière liquide[0m
+[32m[OK] Données téléchargées pour : hub-eau-3d dans frontière liquide[0m
+[32m[OK] Données téléchargées pour : copernicus-o2 dans frontière liquide[0m
+[32m[OK] Données téléchargées pour : copernicus-temp dans frontière liquide[0m
+
+                       [34m[4mRésumé des données externes (open data) récupérées[0m
+Pourcentage des données manquantes pour débit de la garonne 84.76 %
+Pourcentage des données manquantes pour débit de la dordogne 84.76 %
+Pourcentage des données manquantes pour concentration matière en suspension 1 garonne 84.76 %
+Pourcentage des données manquantes pour concentration matière en suspension 2 garonne 84.76 %
+Pourcentage des données manquantes pour concentration matière en suspension 1 dordogne 84.76 %
+Pourcentage des données manquantes pour concentration matière en suspension 2 dordogne 84.76 %
+Pourcentage des données manquantes pour dioxygène océan 33.37 %
+Pourcentage des données manquantes pour charge ammoniacale océan 33.37 %
+
++------------------------------------------------------------------------------------------+
+|                                                                                          |
+|         Collecte des données externes Open Data pour réaliser une simulation             |
+|                                   BILAN DE VIGILANCE                                     |
+|                                                                                          |
++------------------------------------------------------------------------------------------+
+| Hydraulique   : ( 0 )   Toutes les données externes (open data) ont été récupérées       |
+| La simulation de la marée, des courants et débits sera réalisée de manière optimale      |
+|                                                                                          |
+| Qualité de l'eau  : ( 0 )   Toutes les données externes (open data) ont été récupérées   |
+|                                                                                          |
+|                                                                                          |
+|                                                                                          |
+| Houle         :  ( 0 )   Toutes les données externes ont été récupérées                  |
+| La simulation de la houle sera réalisée de manière optimale                              |
++------------------------------------------------------------------------------------------+
+|                                                                                          |
+|  BILAN GLOBAL DES DONNEES DE FORCAGE :  LA SIMULATION PEUT ETRE LANCEE                   |
+|                                                                                          |
++------------------------------------------------------------------------------------------+
+
+

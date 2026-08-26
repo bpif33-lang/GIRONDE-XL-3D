@@ -1,0 +1,19 @@
+[32m[OK] Données téléchargées pour : open-meteo dans paramètres atmosphériques[0m
+[32m[OK] Données téléchargées pour : constants-3d dans frontière liquide[0m
+[32m[OK] Données téléchargées pour : copernicus-o2 dans frontière liquide[0m
+[32m[OK] Données téléchargées pour : copernicus-temp dans frontière liquide[0m
+[32m[OK] Données téléchargées pour : hub-eau-3d dans frontière liquide[0m
+Valeur par défaut pour Magest de la  salinité garonne = 0.15
+Valeur par défaut pour Magest de la  température garonne = 12.0
+Valeur par défaut pour Magest de la  dioxygène garonne = 11.0
+Valeur par défaut pour Magest de la  salinité dordogne = 0.1
+Valeur par défaut pour Magest de la  température dordogne = 12.0
+Valeur par défaut pour Magest de la  dioxygène dordogne = 11.0
+[32m[OK] Données téléchargées pour : magest dans frontière liquide[0m
+
+                                 [1;4;34mSimulation 3D: Indicateur de vigilance[0m
+Hydraulique 0      Toutes les données externes (open data) ont été récupérées
+Qualité de l'eau  0      Toutes les données externes (open data) ont été récupérées
+Indicateur global de vigilance : 0 [1;32m La simulation peut être lancée [0m
+
+
