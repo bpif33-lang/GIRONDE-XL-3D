@@ -19,9 +19,9 @@
 ⏳ Récupération hub-eau-3d — frontière liquide
 ✅ hub-eau-3d — données Hub'Eau récupérées
 ⏳ Récupération copernicus-o2 — frontière liquide
-⚠️ copernicus-o2 — indisponible ; valeurs par défaut utilisées si disponibles. Détail : Error while downloading Copernicus datas : Error while searching for short_name = o2 in coordinates
+✅ copernicus-o2 — données Copernicus récupérées
 ⏳ Récupération copernicus-temp — frontière liquide
-⚠️ copernicus-temp — indisponible ; valeurs par défaut utilisées si disponibles. Détail : Error while downloading Copernicus datas : Error while searching for short_name = so in coordinates
+✅ copernicus-temp — données Copernicus récupérées
 ⏳ Génération du fichier de forçage : forcage_FRLIQ_ST.dat
 [DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la garonne | source min/max = 299.224 → 605.605 | écrit min/max = 299.224 → 605.605
 [DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la dordogne | source min/max = 105.133 → 132.35 | écrit min/max = 105.133 → 132.35
@@ -35,20 +35,10 @@ Contrôle qualité des sources
    Variables concernées : salinité garonne, température garonne, dioxygène garonne, salinité dordogne, température dordogne, dioxygène dordogne
 ✅ constants-3d : valeurs constantes prévues
 ✅ hub-eau-3d : données Hub'Eau récupérées
-❌ copernicus-o2 : indisponible ; valeurs par défaut utilisées si disponibles. Détail : Error while downloading Copernicus datas : Error while searching for short_name = o2 in coordinates
-❌ copernicus-temp : indisponible ; valeurs par défaut utilisées si disponibles. Détail : Error while downloading Copernicus datas : Error while searching for short_name = so in coordinates
+✅ copernicus-o2 : données Copernicus récupérées
+✅ copernicus-temp : données Copernicus récupérées
 
 
-[1;31m                                 Simulation 3D: Liste des services indisponibles[0m
-Voici les services ne fonctionnant pas :  [DataCopernicus(), DataCopernicus()]
-Le service [1;4mcopernicus-o2[0m est non disponible, les variables ci dessous sont par défaut (variable, valeur par défaut)
-dioxygène océan = 0.0
-charge ammoniacale océan = 0.0
- 
-Le service [1;4mcopernicus-temp[0m est non disponible, les variables ci dessous sont par défaut (variable, valeur par défaut)
-salinité océan = 35.0
-température océan = 15.0
- 
 +------------------------------------------------------------------------------------------+
 |                                                                                          |
 |         Collecte des données externes Open Data pour réaliser une simulation             |
