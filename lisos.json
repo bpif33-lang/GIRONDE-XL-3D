@@ -1,11 +1,11 @@
 {
   "SERVICES_OPEN_DATA": [
-    "constants-3d",
-    "copernicus-o2",
-    "copernicus-temp",
-    "hub-eau-3d",
+    "open-meteo",
     "magest",
-    "open-meteo"
+    "constants-3d",
+    "hub-eau-3d",
+    "copernicus-o2",
+    "copernicus-temp"
   ],
   "SIMULATION_VIGILANCE": {
     "Hydraulique": 0,

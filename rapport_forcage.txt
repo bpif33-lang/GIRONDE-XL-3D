@@ -1,26 +1,56 @@
-[32m[OK] Données téléchargées pour : open-meteo dans paramètres atmosphériques[0m
+⏳ Initialisation du scénario
+   Modèle : gironde-xl-3d
+   Période : 2025-06-05 00:00:00 → 2025-06-11 00:00:00
+   Sources sélectionnées : open-meteo, magest, constants-3d, hub-eau-3d, copernicus-o2, copernicus-temp
+
+⏳ Lecture du paramétrage GitLab et préparation des forçages
+✅ Paramétrage GitLab chargé
+
+⏳ Récupération open-meteo — paramètres atmosphériques
+✅ open-meteo — données récupérées
+⏳ Génération du fichier de forçage : forcage_atmos_OM.dat
+✅ Fichier de forçage prêt : forcage_atmos_OM.dat
+
+⏳ Récupération magest — frontière liquide
 Valeur par défaut pour Magest du paramètre salinité garonne = 0.15
 Valeur par défaut pour Magest du paramètre température garonne = 12.0
 Valeur par défaut pour Magest du paramètre dioxygène garonne = 11.0
 Valeur par défaut pour Magest du paramètre salinité dordogne = 0.1
 Valeur par défaut pour Magest du paramètre température dordogne = 12.0
 Valeur par défaut pour Magest du paramètre dioxygène dordogne = 11.0
-[32m[OK] Données téléchargées pour : magest dans frontière liquide[0m
-[32m[OK] Données téléchargées pour : constants-3d dans frontière liquide[0m
-[32m[OK] Données téléchargées pour : hub-eau-3d dans frontière liquide[0m
-[32m[OK] Données téléchargées pour : copernicus-o2 dans frontière liquide[0m
-[32m[OK] Données téléchargées pour : copernicus-temp dans frontière liquide[0m
+✅ magest — données récupérées
+⏳ Récupération constants-3d — frontière liquide
+✅ constants-3d — données récupérées
+⏳ Récupération hub-eau-3d — frontière liquide
+✅ hub-eau-3d — données récupérées
+⏳ Récupération copernicus-o2 — frontière liquide
+⚠️ copernicus-o2 — indisponible ; valeurs par défaut utilisées si disponibles. Détail : Error while downloading Copernicus datas : Error while searching for dataset_id = cmems_mod_ibi_bgc_my_0.083deg-3D_P1D-m in versions
+⏳ Récupération copernicus-temp — frontière liquide
+⚠️ copernicus-temp — indisponible ; valeurs par défaut utilisées si disponibles. Détail : Error while downloading Copernicus datas : Error while searching for dataset_id = cmems_mod_ibi_phy_my_0.083deg-3D_P1D-m in versions
+⏳ Génération du fichier de forçage : forcage_FRLIQ_ST.dat
+✅ Fichier de forçage prêt : forcage_FRLIQ_ST.dat
 
-                       [34m[4mRésumé des données externes (open data) récupérées[0m
-Pourcentage des données manquantes pour débit de la garonne 84.76 %
-Pourcentage des données manquantes pour débit de la dordogne 84.76 %
-Pourcentage des données manquantes pour concentration matière en suspension 1 garonne 84.76 %
-Pourcentage des données manquantes pour concentration matière en suspension 2 garonne 84.76 %
-Pourcentage des données manquantes pour concentration matière en suspension 1 dordogne 84.76 %
-Pourcentage des données manquantes pour concentration matière en suspension 2 dordogne 84.76 %
-Pourcentage des données manquantes pour dioxygène océan 33.37 %
-Pourcentage des données manquantes pour charge ammoniacale océan 33.37 %
 
+Contrôle qualité des sources
+----------------------------------------------------------------------
+✅ open-meteo : données récupérées
+✅ magest : données récupérées
+✅ constants-3d : données récupérées
+✅ hub-eau-3d : données récupérées
+❌ copernicus-o2 : indisponible ; valeurs par défaut utilisées si disponibles. Détail : Error while downloading Copernicus datas : Error while searching for dataset_id = cmems_mod_ibi_bgc_my_0.083deg-3D_P1D-m in versions
+❌ copernicus-temp : indisponible ; valeurs par défaut utilisées si disponibles. Détail : Error while downloading Copernicus datas : Error while searching for dataset_id = cmems_mod_ibi_phy_my_0.083deg-3D_P1D-m in versions
+
+
+[1;31m                                 Simulation 3D: Liste des services indisponibles[0m
+Voici les services ne fonctionnant pas :  [DataCopernicus(), DataCopernicus()]
+Le service [1;4mcopernicus-o2[0m est non disponible, les variables ci dessous sont par défaut (variable, valeur par défaut)
+dioxygène océan = 0.0
+charge ammoniacale océan = 0.0
+ 
+Le service [1;4mcopernicus-temp[0m est non disponible, les variables ci dessous sont par défaut (variable, valeur par défaut)
+salinité océan = 35.0
+température océan = 15.0
+ 
 +------------------------------------------------------------------------------------------+
 |                                                                                          |
 |         Collecte des données externes Open Data pour réaliser une simulation             |
@@ -30,9 +60,8 @@ Pourcentage des données manquantes pour charge ammoniacale océan 33.37 %
 | Hydraulique   : ( 0 )   Toutes les données externes (open data) ont été récupérées       |
 | La simulation de la marée, des courants et débits sera réalisée de manière optimale      |
 |                                                                                          |
-| Qualité de l'eau  : ( 0 )   Toutes les données externes (open data) ont été récupérées   |
-|                                                                                          |
-|                                                                                          |
+| Qualité de l'eau  : ( 0 )   Tout ou partie des données externes ne sont pas disponibles  |
+| Les traceurs ne sont pas activés                                                         |
 |                                                                                          |
 | Houle         :  ( 0 )   Toutes les données externes ont été récupérées                  |
 | La simulation de la houle sera réalisée de manière optimale                              |
