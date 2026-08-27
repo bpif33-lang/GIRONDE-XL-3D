@@ -32,12 +32,12 @@ Valeur par défaut pour Magest du paramètre dioxygène dordogne = 11.0
                        [34m[4mRésumé des données externes (open data) récupérées[0m
 Pourcentage des données prolongées pour débit de la garonne 84.18 %
 [DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la garonne | source min/max = 121.0 → 137.0 | écrit min/max = 121.0 → 137.0
-Pourcentage des données prolongées pour débit de la dordogne 84.18 %
+Pourcentage des données prolongées pour débit de la dordogne 84.06 %
 [DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la dordogne | source min/max = 49.2 → 56.3 | écrit min/max = 49.2 → 56.3
 Pourcentage des données prolongées pour concentration matière en suspension 1 garonne 84.18 %
 Pourcentage des données prolongées pour concentration matière en suspension 2 garonne 84.18 %
-Pourcentage des données prolongées pour concentration matière en suspension 1 dordogne 84.18 %
-Pourcentage des données prolongées pour concentration matière en suspension 2 dordogne 84.18 %
+Pourcentage des données prolongées pour concentration matière en suspension 1 dordogne 84.06 %
+Pourcentage des données prolongées pour concentration matière en suspension 2 dordogne 84.06 %
 Pourcentage des données prolongées pour dioxygène océan 33.37 %
 Pourcentage des données prolongées pour charge ammoniacale océan 33.37 %
 ✅ Fichier de forçage prêt : forcage_FRLIQ_ST.dat
