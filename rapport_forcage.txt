@@ -1,6 +1,6 @@
 ⏳ Initialisation du scénario
    Modèle : gironde-xl-3d
-   Période : 2026-08-27 00:00:00 → 2026-08-30 00:00:00
+   Période : 2026-08-28 00:00:00 → 2026-08-31 00:00:00
    Sources sélectionnées : open-meteo, magest, constants-3d, hub-eau-3d, copernicus-o2, copernicus-temp
 
 ⏳ Lecture du paramétrage GitLab et préparation des forçages
@@ -30,16 +30,14 @@ Valeur par défaut pour Magest du paramètre dioxygène dordogne = 11.0
 ⏳ Génération du fichier de forçage : forcage_FRLIQ_ST.dat
 
                        [34m[4mRésumé des données externes (open data) récupérées[0m
-Pourcentage des données prolongées pour débit de la garonne 84.18 %
-[DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la garonne | source min/max = 121.0 → 137.0 | écrit min/max = 121.0 → 137.0
-Pourcentage des données prolongées pour débit de la dordogne 84.06 %
-[DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la dordogne | source min/max = 49.2 → 56.3 | écrit min/max = 49.2 → 56.3
-Pourcentage des données prolongées pour concentration matière en suspension 1 garonne 84.18 %
-Pourcentage des données prolongées pour concentration matière en suspension 2 garonne 84.18 %
-Pourcentage des données prolongées pour concentration matière en suspension 1 dordogne 84.06 %
-Pourcentage des données prolongées pour concentration matière en suspension 2 dordogne 84.06 %
-Pourcentage des données prolongées pour dioxygène océan 33.37 %
-Pourcentage des données prolongées pour charge ammoniacale océan 33.37 %
+Pourcentage des données prolongées pour débit de la garonne 84.87 %
+[DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la garonne | source min/max = 136.0 → 156.0 | écrit min/max = 136.0 → 156.0
+Pourcentage des données prolongées pour débit de la dordogne 84.76 %
+[DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la dordogne | source min/max = 44.9 → 62.0 | écrit min/max = 44.9 → 62.0
+Pourcentage des données prolongées pour concentration matière en suspension 1 garonne 84.87 %
+Pourcentage des données prolongées pour concentration matière en suspension 2 garonne 84.87 %
+Pourcentage des données prolongées pour concentration matière en suspension 1 dordogne 84.76 %
+Pourcentage des données prolongées pour concentration matière en suspension 2 dordogne 84.76 %
 ✅ Fichier de forçage prêt : forcage_FRLIQ_ST.dat
 
 
