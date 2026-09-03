@@ -1,54 +1,42 @@
 ⏳ Initialisation du scénario
    Modèle : gironde-xl-3d
-   Période : 2026-08-31 00:00:00 → 2026-09-03 00:00:00
+   Période : 2025-06-05 00:00:00 → 2025-06-11 00:00:00
    Sources sélectionnées : open-meteo, magest, constants-3d, hub-eau-3d, copernicus-o2, copernicus-temp
 
 ⏳ Lecture du paramétrage GitLab et préparation des forçages
 ✅ Paramétrage GitLab chargé
 
 ⏳ Récupération open-meteo — paramètres atmosphériques
-✅ open-meteo — données récupérées
+✅ open-meteo — données météo récupérées
 ⏳ Génération du fichier de forçage : forcage_atmos_OM.dat
 ✅ Fichier de forçage prêt : forcage_atmos_OM.dat
 
 ⏳ Récupération magest — frontière liquide
-Valeur par défaut pour Magest du paramètre salinité garonne = 0.15
-Valeur par défaut pour Magest du paramètre température garonne = 12.0
-Valeur par défaut pour Magest du paramètre dioxygène garonne = 11.0
-Valeur par défaut pour Magest du paramètre salinité dordogne = 0.1
-Valeur par défaut pour Magest du paramètre température dordogne = 12.0
-Valeur par défaut pour Magest du paramètre dioxygène dordogne = 11.0
-✅ magest — données récupérées
+⚠️ magest — données MAGEST absentes ou partielles sur la période ; valeurs par défaut utilisées
+   Variables concernées : salinité garonne, température garonne, dioxygène garonne, salinité dordogne, température dordogne, dioxygène dordogne
 ⏳ Récupération constants-3d — frontière liquide
-✅ constants-3d — données récupérées
+✅ constants-3d — valeurs constantes prévues
 ⏳ Récupération hub-eau-3d — frontière liquide
-✅ hub-eau-3d — données récupérées
+✅ hub-eau-3d — données Hub'Eau récupérées
 ⏳ Récupération copernicus-o2 — frontière liquide
-✅ copernicus-o2 — données récupérées
+✅ copernicus-o2 — données Copernicus récupérées
 ⏳ Récupération copernicus-temp — frontière liquide
-✅ copernicus-temp — données récupérées
+✅ copernicus-temp — données Copernicus récupérées
 ⏳ Génération du fichier de forçage : forcage_FRLIQ_ST.dat
-
-                       [34m[4mRésumé des données externes (open data) récupérées[0m
-Pourcentage des données prolongées pour débit de la garonne 84.87 %
-[DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la garonne | source min/max = 104.0 → 131.0 | écrit min/max = 104.0 → 131.0
-Pourcentage des données prolongées pour débit de la dordogne 84.76 %
-[DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la dordogne | source min/max = 42.0 → 72.3 | écrit min/max = 42.0 → 72.3
-Pourcentage des données prolongées pour concentration matière en suspension 1 garonne 84.87 %
-Pourcentage des données prolongées pour concentration matière en suspension 2 garonne 84.87 %
-Pourcentage des données prolongées pour concentration matière en suspension 1 dordogne 84.76 %
-Pourcentage des données prolongées pour concentration matière en suspension 2 dordogne 84.76 %
+[DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la garonne | source min/max = 299.224 → 605.605 | écrit min/max = 299.224 → 605.605
+[DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la dordogne | source min/max = 105.133 → 132.35 | écrit min/max = 105.133 → 132.35
 ✅ Fichier de forçage prêt : forcage_FRLIQ_ST.dat
 
 
 Contrôle qualité des sources
 ----------------------------------------------------------------------
-✅ open-meteo : données récupérées
-✅ magest : données récupérées
-✅ constants-3d : données récupérées
-✅ hub-eau-3d : données récupérées
-✅ copernicus-o2 : données récupérées
-✅ copernicus-temp : données récupérées
+✅ open-meteo : données météo récupérées
+⚠️ magest : données MAGEST absentes ou partielles sur la période ; valeurs par défaut utilisées
+   Variables concernées : salinité garonne, température garonne, dioxygène garonne, salinité dordogne, température dordogne, dioxygène dordogne
+✅ constants-3d : valeurs constantes prévues
+✅ hub-eau-3d : données Hub'Eau récupérées
+✅ copernicus-o2 : données Copernicus récupérées
+✅ copernicus-temp : données Copernicus récupérées
 
 
 +------------------------------------------------------------------------------------------+
@@ -60,8 +48,8 @@ Contrôle qualité des sources
 | Hydraulique   : ( 0 )   Toutes les données externes (open data) ont été récupérées       |
 | La simulation de la marée, des courants et débits sera réalisée de manière optimale      |
 |                                                                                          |
-| Qualité de l'eau  : ( 0 )   Toutes les données externes (open data) ont été récupérées   |
-| Tous les traceurs seront simulés                                                         |
+| Qualité de l'eau  : ( 0 )   Tout ou partie des données externes ne sont pas disponibles  |
+| Les traceurs ne sont pas activés                                                         |
 |                                                                                          |
 | Houle         :  ( 0 )   Toutes les données externes ont été récupérées                  |
 | La simulation de la houle sera réalisée de manière optimale                              |
