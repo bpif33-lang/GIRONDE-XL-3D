@@ -1,6 +1,6 @@
 ⏳ Initialisation du scénario
    Modèle : gironde-xl-3d
-   Période : 2026-09-10 00:00:00 → 2026-09-13 00:00:00
+   Période : 2026-09-11 00:00:00 → 2026-09-14 00:00:00
    Sources sélectionnées : open-meteo, magest, constants-3d, hub-eau-3d, copernicus-o2, copernicus-temp
 
 ⏳ Lecture du paramétrage GitLab et préparation des forçages
@@ -26,15 +26,13 @@
 
                        [34m[4mRésumé des données externes (open data) récupérées[0m
 Pourcentage des données prolongées pour débit de la garonne 84.87 %
-[DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la garonne | source min/max = 103.0 → 126.0 | écrit min/max = 103.0 → 126.0
+[DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la garonne | source min/max = 119.0 → 154.0 | écrit min/max = 119.0 → 154.0
 Pourcentage des données prolongées pour débit de la dordogne 85.22 %
-[DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la dordogne | source min/max = 46.0 → 65.3 | écrit min/max = 46.0 → 65.3
+[DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la dordogne | source min/max = 51.5 → 80.2 | écrit min/max = 51.5 → 80.2
 Pourcentage des données prolongées pour concentration matière en suspension 1 garonne 84.87 %
 Pourcentage des données prolongées pour concentration matière en suspension 2 garonne 84.87 %
 Pourcentage des données prolongées pour concentration matière en suspension 1 dordogne 85.22 %
 Pourcentage des données prolongées pour concentration matière en suspension 2 dordogne 85.22 %
-Pourcentage des données prolongées pour dioxygène océan 33.37 %
-Pourcentage des données prolongées pour charge ammoniacale océan 33.37 %
 ✅ Fichier de forçage prêt : forcage_FRLIQ_ST.dat
 
 
