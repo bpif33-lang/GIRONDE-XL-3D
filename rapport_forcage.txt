@@ -17,14 +17,15 @@
 ⏳ Récupération constants-3d — frontière liquide
 ✅ constants-3d — valeurs constantes prévues
 ⏳ Récupération hub-eau-3d — frontière liquide
-⚠️ hub-eau-3d — indisponible ; valeurs par défaut utilisées si disponibles. Détail : Error 503 : <!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+⚠️ hub-eau-3d — indisponible ; valeurs par défaut utilisées si disponibles. Détail : Error 502 : <!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
 <html><head>
-<title>503 Service Unavailable</title>
+<title>502 Proxy Error</title>
 </head><body>
-<h1>Service Unavailable</h1>
-<p>The server is temporarily unable to service your
-request due to maintenance downtime or capacity
-problems. Please try again later.</p>
+<h1>Proxy Error</h1>
+<p>The proxy server received an invalid
+response from an upstream server.<br />
+The proxy server could not handle the request <em><a href="/api/v2/hydrometrie/observations_tr">GET&nbsp;/api/v2/hydrometrie/observations_tr</a></em>.<p>
+Reason: <strong>Error reading from remote server</strong></p></p>
 </body></html>
 
 ⏳ Récupération copernicus-o2 — frontière liquide
@@ -41,14 +42,15 @@ Contrôle qualité des sources
 ⚠️ magest : données MAGEST absentes ou partielles sur la période ; valeurs par défaut utilisées
    Variables concernées : salinité garonne, température garonne, dioxygène garonne, salinité dordogne, température dordogne, dioxygène dordogne
 ✅ constants-3d : valeurs constantes prévues
-❌ hub-eau-3d : indisponible ; valeurs par défaut utilisées si disponibles. Détail : Error 503 : <!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+❌ hub-eau-3d : indisponible ; valeurs par défaut utilisées si disponibles. Détail : Error 502 : <!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
 <html><head>
-<title>503 Service Unavailable</title>
+<title>502 Proxy Error</title>
 </head><body>
-<h1>Service Unavailable</h1>
-<p>The server is temporarily unable to service your
-request due to maintenance downtime or capacity
-problems. Please try again later.</p>
+<h1>Proxy Error</h1>
+<p>The proxy server received an invalid
+response from an upstream server.<br />
+The proxy server could not handle the request <em><a href="/api/v2/hydrometrie/observations_tr">GET&nbsp;/api/v2/hydrometrie/observations_tr</a></em>.<p>
+Reason: <strong>Error reading from remote server</strong></p></p>
 </body></html>
 
 ✅ copernicus-o2 : données Copernicus récupérées
