@@ -1,6 +1,6 @@
 ⏳ Initialisation du scénario
    Modèle : gironde-xl-3d
-   Période : 2026-10-26 00:00:00 → 2026-10-29 00:00:00
+   Période : 2026-10-27 00:00:00 → 2026-10-30 00:00:00
    Sources sélectionnées : open-meteo, magest, constants-3d, hub-eau-3d, copernicus-o2, copernicus-temp
 
 ⏳ Lecture du paramétrage GitLab et préparation des forçages
@@ -26,13 +26,13 @@
 
                        [34m[4mRésumé des données externes (open data) récupérées[0m
 Pourcentage des données prolongées pour débit de la garonne 83.49 %
-[DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la garonne | source min/max = 150.0 → 167.0 | écrit min/max = 150.0 → 167.0
-Pourcentage des données prolongées pour débit de la dordogne 83.37 %
-[DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la dordogne | source min/max = 59.4 → 83.2 | écrit min/max = 59.4 → 83.2
+[DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la garonne | source min/max = 133.0 → 166.0 | écrit min/max = 133.0 → 166.0
+Pourcentage des données prolongées pour débit de la dordogne 83.49 %
+[DEBUG FORCAGE] forcage_FRLIQ_ST.dat | débit de la dordogne | source min/max = 54.1 → 106.0 | écrit min/max = 54.1 → 106.0
 Pourcentage des données prolongées pour concentration matière en suspension 1 garonne 83.49 %
 Pourcentage des données prolongées pour concentration matière en suspension 2 garonne 83.49 %
-Pourcentage des données prolongées pour concentration matière en suspension 1 dordogne 83.37 %
-Pourcentage des données prolongées pour concentration matière en suspension 2 dordogne 83.37 %
+Pourcentage des données prolongées pour concentration matière en suspension 1 dordogne 83.49 %
+Pourcentage des données prolongées pour concentration matière en suspension 2 dordogne 83.49 %
 ✅ Fichier de forçage prêt : forcage_FRLIQ_ST.dat
 
 
