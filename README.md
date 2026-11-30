@@ -37,6 +37,10 @@ Test du modèle complet avec:
 
 
 
+## Reprise à chaud et sorties à 10 minutes
+
+Voir [docs/REPRISE_A_CHAUD.md](./docs/REPRISE_A_CHAUD.md) et `scripts/reprise_chaud.py`.
+
 ## Contributing
 
 Avant de contribuer à ce projet, lisez les règles de [contribution](./CONTRIBUTING.md)
