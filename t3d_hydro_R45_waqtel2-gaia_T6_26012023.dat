@@ -34,14 +34,15 @@ INITIAL TIME SET TO ZERO = YES
 PREVIOUS COMPUTATION FILE = 'init_gironde.slf'
 PREVIOUS COMPUTATION FILE FORMAT = 'SERAFIN '
 
-/ Ecriture de l'etat de reprise en fin de calcul (T0 + 24 h, double precision)
+/ Ecriture de l'etat de reprise tous les 2880 pas (24 h) : a T0 + 24 h et T0 + 48 h
+/ La prevision du lendemain repart de l'etat a T0 + 24 h (double precision)
 RESTART MODE = YES
 RESTART FILE = 'reprise_sortie.slf'
 RESTART FILE FORMAT = 'SERAFIND'
+RESTART FILE PRINTOUT PERIOD = 2880
 
-/ Segment 1 : 24 h (2880 x 30 s). Le segment 2 (24 h suivantes) est genere
-/ par scripts/reprise_chaud.py segment2
-NUMBER OF TIME STEPS = 2880 /8640
+/ Prevision de 48 h (5760 x 30 s)
+NUMBER OF TIME STEPS = 5760 /8640
 TIME STEP = 30.
 ORIGINAL DATE OF TIME = 2026;11;30
 
