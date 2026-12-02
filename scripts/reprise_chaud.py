@@ -219,6 +219,16 @@ def controler_reprise(chemin, date_attendue):
 # ---------------------------------------------------------------------------
 # Commandes
 # ---------------------------------------------------------------------------
+def cmd_controler(a):
+    t0 = date_cas(lire_cas(a.cas))
+    pb = controler_reprise(a.reprise, t0)
+    if pb:
+        print("Reprise refusee :\n  - " + "\n  - ".join(pb))
+        return 1
+    print(f"Reprise utilisable : etat du {t0:%Y-%m-%d %H:%M}")
+    return 0
+
+
 def cmd_preparer(a):
     lignes = lire_cas(a.cas)
     t0 = date_cas(lignes)
@@ -302,6 +312,11 @@ def main(argv=None):
     q.add_argument("--reprise", help="dernier bon etat recupere (absent = depart de secours)")
     q.add_argument("--init", default=INIT_DEFAUT)
     q.set_defaults(f=cmd_preparer)
+
+    q = sp.add_parser("controler", help="la reprise est-elle utilisable comme depart du .cas ?")
+    q.add_argument("--cas", default=CAS_DEFAUT)
+    q.add_argument("--reprise", required=True)
+    q.set_defaults(f=cmd_controler)
 
     q = sp.add_parser("verifier", help="controler reprise_sortie.slf avant promotion")
     q.add_argument("--cas", default=CAS_DEFAUT)
