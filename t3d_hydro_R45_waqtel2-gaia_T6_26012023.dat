@@ -29,17 +29,27 @@ FORMATTED DATA FILE 1 =
 
 COMPUTATION CONTINUED = YES
 INITIAL TIME SET TO ZERO = YES
-PREVIOUS COMPUTATION FILE =
-   'init_gironde.slf'
+/ Etat de depart : reprise du jour (SERAFIND) ou, a defaut, init_gironde.slf (SERAFIN)
+/ Ces deux mots-cles sont reecrits par scripts/reprise_chaud.py preparer
+PREVIOUS COMPUTATION FILE = 'init_gironde.slf'
+PREVIOUS COMPUTATION FILE FORMAT = 'SERAFIN '
 
-NUMBER OF TIME STEPS = 8640
+/ Ecriture de l'etat de reprise tous les 2880 pas (24 h) : a T0 + 24 h et T0 + 48 h
+/ La prevision du lendemain repart de l'etat a T0 + 24 h (double precision)
+RESTART MODE = YES
+RESTART FILE = 'reprise_sortie.slf'
+RESTART FILE FORMAT = 'SERAFIND'
+RESTART FILE PRINTOUT PERIOD = 2880
+
+/ Prevision de 48 h (5760 x 30 s)
+NUMBER OF TIME STEPS = 5760 /8640
 TIME STEP = 30.
 ORIGINAL DATE OF TIME = 2026;11;30
 
 VARIABLES FOR 2D GRAPHIC PRINTOUTS = U,V,B,S,W,H,X,Y,P
 VARIABLES FOR 3D GRAPHIC PRINTOUTS =  Z,U,V /,P1,P2
 LISTING PRINTOUT PERIOD = 20
-GRAPHIC PRINTOUT PERIOD = 120 /20
+GRAPHIC PRINTOUT PERIOD = 20 /120 : sorties toutes les 10 min
 
 INFORMATION ABOUT MASS-BALANCE FOR EACH LISTING PRINTOUT = YES
 MASS-BALANCE = YES
