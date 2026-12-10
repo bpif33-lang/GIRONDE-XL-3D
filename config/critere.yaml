@@ -1,5 +1,5 @@
 # Critère agrégé de calage – Gironde XL
-# Statut : PROJET, à valider par le GPMB.
+# Statut : validé par le GPMB le 2026-12-10 (seuils = objectifs de l'article 6.2 du CCTP, à suivre s'ils changent).
 #
 # Principe : chaque erreur est divisée par le seuil visé au CCTP (article 6.2) pour son
 # tronçon, puis élevée au carré. Une erreur égale au seuil vaut donc 1, quel que soit
