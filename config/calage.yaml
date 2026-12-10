@@ -1,0 +1,59 @@
+# Réglages d'une campagne de calage – Gironde XL
+# Valeurs par défaut proposées : à adapter à chaque campagne, sans toucher au code.
+# Une clé absente prend sa valeur par défaut (voir plan/reglages.py).
+#
+# Les trois fichiers de config/ :
+#   - parametres.yaml : QUOI caler (paramètres, valeurs de référence, bornes) ;
+#   - critere.yaml    : COMMENT MESURER l'écart aux observations (critère J) ;
+#   - calage.yaml     : COMMENT MENER la campagne (plan initial, vagues, arrêt, krigeage).
+
+campagne:
+  nom: 2027-01-15_demo-3p      # dossier campagnes/<nom>/ où sont rangés plan.csv, erreurs.csv, etc.
+  # Paramètres que l'on fait varier, avec les noms de parametres.yaml.
+  # Les autres restent à leur valeur de référence. Liste vide ou ligne supprimée : les 7 paramètres.
+  # Exemple de démonstration réduite (Fmer, Mav, Fbdx) :
+  parametres_actifs: [f_mer, m_estuaire_aval, f_garonne_bordeaux]
+  duree_simulee_h: 37          # durée de l'épisode simulé (temps physique), écrite dans le .cas de chaque cas.
+                               # 37 h = 3 cycles de marée : le 1er sert de mise en régime, les erreurs portent sur les 2 suivants.
+                               # null : le .cas garde sa durée d'origine.
+
+plan_initial:
+  n: 50                        # nombre de cas tirés en hypercube latin (vague 0)
+  graine: 1                    # graine aléatoire : même graine = même plan
+
+boucle_ego:
+  taille_vague: 8              # q, nombre de cas proposés par vague
+  budget_total: 100            # nombre maximal de simulations, plan initial compris
+  graine: 1                    # graine de la recherche du maximum : même graine = même proposition
+  methode_vague: krigeage_credule   # seule méthode de la version de base ; d'autres pourront s'ajouter
+  n_points_recherche: 16384    # points où l'amélioration espérée est évaluée avant affinage
+  distance_min: 0.01           # écart minimal entre un cas proposé et les cas connus (paramètres dans [0, 1]) :
+                               # évite de proposer deux fois le même calcul
+
+arret:                         # critères affichés après chaque vague ; la décision reste humaine
+  baisse_min_pct: 2            # « J ne baisse plus » : moins de 2 % de baisse du meilleur J...
+  vagues_sans_baisse: 2        # ... sur 2 vagues de suite
+  ei_min_log: 0.01             # « plus rien à espérer » : amélioration espérée < 0,01 sur log(J)
+  j_objectif: 1.0              # « objectif atteint » : J inférieur ou égal à cette valeur
+
+krigeage:
+  moteur: openturns            # openturns (référence) ou sklearn (secours)
+  portee_min: 0.02             # bornes des portées, paramètres ramenés dans [0, 1]
+  portee_max: 20.0
+  n_departs: 20                # départs de l'optimisation des portées (OpenTURNS)
+
+orchestrateur:                 # lancement des simulations sur LISOS et récupération des résultats
+  depot_modele: null           # copie locale (git clone) du dépôt GitLab du modèle, ex. /home/jovyan/gironde-xl-gitlab
+  branche: main                # branche du dépôt GitLab surveillée par le webhook LISOS
+  etude_lisos: null            # identifiant de l'étude LISOS du modèle (pas la clé API : lisos-login l'a déjà enregistrée)
+  commande_lisos: lisos-download
+  dossier_telechargement: ~/lisos_downloads   # là où lisos-download dépose les fichiers
+  resultat_attendu: 2D         # fichier dont l'apparition sur LISOS signale la fin d'un cas : 2D ou 3D
+  intervalle_lancement_s: 60   # un commit (donc une simulation) toutes les 60 s
+  intervalle_scrutation_s: 10  # interrogation de LISOS toutes les 10 s
+  delai_max_h: 24              # au-delà (compté après le dernier lancement), arrêt et bilan des cas manquants
+
+echecs:
+  traitement: ecarter          # cas sans erreurs complètes (calcul planté ou non abouti) :
+                               #   ecarter : écarté du krigeage, la boucle continue ;
+                               #   bloquer : la boucle s'arrête tant que ces cas n'ont pas leurs erreurs.

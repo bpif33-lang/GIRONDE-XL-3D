@@ -1,19 +1,26 @@
 #!/usr/bin/env python3
 """Générateur de plan d'expériences (hypercube latin) pour le calage de Gironde XL.
 
-Lit la fiche des paramètres (config/parametres.yaml), tire un hypercube latin optimisé
-dans l'espace des paramètres, et écrit :
-  - campagnes/<campagne>/plan.csv      : un jeu de paramètres par simulation ;
-  - campagnes/<campagne>/campagne.yaml : référence du modèle, graine, fiche utilisée ;
+Lit la fiche des paramètres (config/parametres.yaml) et les réglages de la campagne
+(config/calage.yaml), tire un hypercube latin optimisé dans l'espace des paramètres actifs
+(les autres restent à leur valeur de référence), et écrit :
+  - campagnes/<campagne>/plan.csv      : un jeu de paramètres par simulation (vague 0) ;
+  - campagnes/<campagne>/campagne.yaml : référence du modèle, graine, fiche et réglages utilisés ;
   - optionnellement (--modele), un dossier par cas dans campagnes/<campagne>/cas/<id>/ :
       * strche_EGIS_3.f avec les 9 valeurs KF du cas ;
-      * le fichier .cas avec les 2 coefficients de marée et des noms de résultat propres.
-Ces cas ne sont pas versionnés ici : le script de séquencement les place dans le dépôt
-GitLab du modèle et fait les commits qui lancent les simulations.
+      * le fichier .cas avec les 2 coefficients de marée, des noms de résultat propres au
+        cas (gir2d_<campagne>_<cas>.slf, gir3d_...) et la durée simulée (campagne.duree_simulee_h).
+Ces cas ne sont pas versionnés ici : ils sont déposés dans le dépôt GitLab du modèle, dont
+les commits lancent les simulations (à la main pour l'instant).
 
-Exemple :
-  python plan/generer_plan.py --campagne 2027-01-15_frottement-5g --n 50 --graine 1 \\
-      --modele /chemin/vers/GIRONDE-XL-3D
+Le nom de la campagne, le nombre de cas et la graine viennent de config/calage.yaml ; les
+options de la ligne de commande, si on les donne, l'emportent.
+
+Exemples :
+  # plan initial (vague 0) et dossiers de cas
+  python plan/generer_plan.py --modele /chemin/vers/GIRONDE-XL-3D
+  # dossiers de cas d'une vague EGO déjà ajoutée à plan.csv par le notebook boucle_ego
+  python plan/generer_plan.py --vague 1 --modele /chemin/vers/GIRONDE-XL-3D
 """
 from __future__ import annotations
 
@@ -27,6 +34,8 @@ import numpy as np
 import pandas as pd
 import yaml
 from scipy.stats import qmc
+
+import reglages as rg
 
 RACINE = Path(__file__).resolve().parents[1]
 FICHE_DEFAUT = RACINE / "config" / "parametres.yaml"
@@ -43,6 +52,28 @@ def lire_fiche(chemin: Path) -> dict:
 def liste_parametres(fiche: dict) -> list[dict]:
     """Paramètres calés, dans l'ordre : groupes de frottement puis marée."""
     return list(fiche["groupes_frottement"]) + list(fiche["maree"])
+
+
+def parametres_actifs(fiche: dict, actifs: list[str] | None = None) -> list[dict]:
+    """Paramètres que l'on fait varier, dans l'ordre de la fiche.
+
+    actifs=None ou [] : tous. Sinon, liste de noms de parametres.yaml.
+    """
+    params = liste_parametres(fiche)
+    if not actifs:
+        return params
+    connus = [p["nom"] for p in params]
+    inconnus = [a for a in actifs if a not in connus]
+    if inconnus:
+        raise ValueError(f"paramètres actifs inconnus : {inconnus} (possibles : {connus})")
+    return [p for p in params if p["nom"] in actifs]
+
+
+def vers_unitaire(valeurs: np.ndarray, params: list[dict]) -> np.ndarray:
+    """Valeurs des paramètres -> [0, 1] (0 = borne basse, 1 = borne haute)."""
+    bas = np.array([p["bornes"][0] for p in params], dtype=float)
+    haut = np.array([p["bornes"][1] for p in params], dtype=float)
+    return (np.asarray(valeurs, dtype=float) - bas) / (haut - bas)
 
 
 # ---------------------------------------------------------------------------
@@ -75,21 +106,44 @@ def valeurs_kf(ligne: pd.Series, fiche: dict) -> dict[str, float]:
     return ks
 
 
-def construire_plan(fiche: dict, n: int, graine: int, vague: int = 0) -> pd.DataFrame:
+def lignes_plan(x_actifs: np.ndarray, fiche: dict, actifs: list[str] | None,
+                vague: int) -> pd.DataFrame:
+    """Lignes de plan.csv pour des valeurs des paramètres actifs (une ligne par cas).
+
+    Les paramètres inactifs prennent leur valeur de référence ; les 9 valeurs KF sont
+    calculées ; les cas sont nommés v<vague>_c001, v<vague>_c002...
+    """
     params = liste_parametres(fiche)
-    x = mettre_a_echelle(tirer_hypercube(len(params), n, graine), params)
-    plan = pd.DataFrame(x, columns=[p["nom"] for p in params])
+    act = parametres_actifs(fiche, actifs)
+    x_actifs = np.atleast_2d(np.asarray(x_actifs, dtype=float))
+    plan = pd.DataFrame({p["nom"]: np.full(len(x_actifs), float(p["reference"])) for p in params})
+    for j, p in enumerate(act):
+        plan[p["nom"]] = x_actifs[:, j]
     kf = pd.DataFrame([valeurs_kf(r, fiche) for _, r in plan.iterrows()])
     plan = pd.concat([plan, kf], axis=1)
     plan.insert(0, "vague", vague)
-    plan.insert(0, "cas", [f"v{vague}_c{i + 1:03d}" for i in range(n)])
+    plan.insert(0, "cas", [f"v{vague}_c{i + 1:03d}" for i in range(len(plan))])
     return plan
 
 
-def controler_plan(plan: pd.DataFrame, fiche: dict) -> str:
-    """Contrôles simples : bornes, une valeur par strate, distance minimale."""
-    params = liste_parametres(fiche)
+def construire_plan(fiche: dict, n: int, graine: int, vague: int = 0,
+                    actifs: list[str] | None = None) -> pd.DataFrame:
+    """Plan initial : hypercube latin sur les paramètres actifs (tous par défaut)."""
+    act = parametres_actifs(fiche, actifs)
+    x = mettre_a_echelle(tirer_hypercube(len(act), n, graine), act)
+    return lignes_plan(x, fiche, actifs, vague)
+
+
+def controler_plan(plan: pd.DataFrame, fiche: dict, actifs: list[str] | None = None) -> str:
+    """Contrôles simples : bornes, une valeur par strate, distance minimale.
+
+    Les paramètres inactifs doivent rester à leur valeur de référence.
+    """
+    params = parametres_actifs(fiche, actifs)
     noms = [p["nom"] for p in params]
+    fixes = [p for p in liste_parametres(fiche) if p["nom"] not in noms]
+    for p in fixes:
+        assert np.allclose(plan[p["nom"]], float(p["reference"])), f"{p['nom']} devrait rester fixé"
     n = len(plan)
     lignes = []
     for p in params:
@@ -104,8 +158,9 @@ def controler_plan(plan: pd.DataFrame, fiche: dict) -> str:
     dist = np.sqrt(((u[:, None, :] - u[None, :, :]) ** 2).sum(-1))
     dmin = dist[np.triu_indices(n, 1)].min()
     disc = qmc.discrepancy(u, method="CD")
-    entete = (f"{n} cas, {len(noms)} paramètres ; une valeur par strate pour chaque paramètre ; "
+    entete = (f"{n} cas, {len(noms)} paramètres actifs ; une valeur par strate pour chaque paramètre ; "
               f"distance minimale normalisée {dmin:.3f} ; discrépance centrée {disc:.4f}")
+    lignes += [f"  {p['nom']:<26} fixé à la référence {p['reference']}" for p in fixes]
     return "\n".join([entete] + lignes)
 
 
@@ -124,9 +179,49 @@ def ecrire_fortran(source: str, ks: dict[str, float]) -> str:
     return sortie
 
 
-def ecrire_cas(source: str, ligne: pd.Series, fiche: dict) -> str:
-    """Met à jour les coefficients de marée et les noms des fichiers de résultats."""
-    sortie = source
+def ecrire_duree(source: str, duree_h: float) -> str:
+    """Fixe la durée simulée du .cas : NUMBER OF TIME STEPS = durée / TIME STEP.
+
+    Si le .cas utilise le mot-clé DURATION, c'est lui qui est modifié (en secondes).
+    """
+    secondes = float(duree_h) * 3600.0
+    motif_duree = re.compile(r"^(DURATION\s*[=:]\s*)\S+", re.MULTILINE)
+    if motif_duree.search(source):
+        return motif_duree.sub(lambda m: m.group(1) + f"{secondes:.1f}", source, count=1)
+    pas = re.search(r"^TIME STEP\s*[=:]\s*([0-9.eEdD+-]+)", source, re.MULTILINE)
+    if not pas:
+        raise ValueError("TIME STEP introuvable dans le .cas : impossible de fixer la durée")
+    dt_s = float(pas.group(1).lower().replace("d", "e"))
+    n_pas = round(secondes / dt_s)
+    if abs(n_pas * dt_s - secondes) > 1e-6 * secondes:
+        print(f"ATTENTION : {duree_h} h n'est pas un multiple du pas de temps ({dt_s} s) ; "
+              f"durée réelle {n_pas * dt_s / 3600:.4g} h")
+    motif = re.compile(r"^(NUMBER OF TIME STEPS\s*[=:]\s*)\S+", re.MULTILINE)
+    sortie, nb = motif.subn(lambda m: m.group(1) + str(n_pas), source)
+    if nb != 1:
+        raise ValueError(f"NUMBER OF TIME STEPS : {nb} occurrences au lieu d'une")
+    return sortie
+
+
+def etiquette_cas(cas: str, campagne: str | None = None) -> str:
+    """Identifiant d'un cas dans les noms de fichiers : <campagne>_<cas>, ou <cas> seul.
+
+    Le nom de la campagne évite de confondre, dans l'étude LISOS qui garde tous les jobs,
+    le cas v0_c001 d'une campagne avec celui d'une autre.
+    """
+    return f"{campagne}_{cas}" if campagne else str(cas)
+
+
+def nom_resultat(cas: str, campagne: str | None = None, dim: str = "2D") -> str:
+    """Nom du fichier résultat TELEMAC d'un cas, tel qu'écrit dans le .cas."""
+    return f"gir{dim.lower()}_{etiquette_cas(cas, campagne)}.slf"
+
+
+def ecrire_cas(source: str, ligne: pd.Series, fiche: dict, duree_h: float | None = None,
+               campagne: str | None = None) -> str:
+    """Met à jour les coefficients de marée, les noms des fichiers de résultats
+    (gir2d_<campagne>_<cas>.slf, gir3d_...) et, si duree_h est donnée, la durée simulée."""
+    sortie = source if duree_h is None else ecrire_duree(source, duree_h)
     for p in fiche["maree"]:
         motif = re.compile(rf"^({re.escape(p['mot_cle'])}\s*[=:]\s*)\S+.*$", re.MULTILINE)
         sortie, nb = motif.subn(lambda m: m.group(1) + f"{float(ligne[p['nom']]):.4f}", sortie)
@@ -134,14 +229,15 @@ def ecrire_cas(source: str, ligne: pd.Series, fiche: dict) -> str:
             raise ValueError(f"{p['mot_cle']} : {nb} occurrences au lieu d'une")
     for dim in ("3D", "2D"):
         motif = re.compile(rf"^({dim} RESULT FILE\s*[=:]\s*)'[^']*'", re.MULTILINE)
-        nom = f"gir{dim.lower()}_{ligne['cas']}.slf"
+        nom = nom_resultat(ligne["cas"], campagne, dim)
         sortie, nb = motif.subn(lambda m: m.group(1) + f"'{nom}'", sortie)
         if nb != 1:
             raise ValueError(f"{dim} RESULT FILE : {nb} occurrences au lieu d'une")
     return sortie
 
 
-def ecrire_dossiers_cas(plan: pd.DataFrame, fiche: dict, modele: Path, dossier: Path) -> None:
+def ecrire_dossiers_cas(plan: pd.DataFrame, fiche: dict, modele: Path, dossier: Path,
+                        duree_h: float | None = None, campagne: str | None = None) -> None:
     cas_src = (modele / fiche["modele"]["fichier_cas"]).read_text(encoding="latin-1")
     f_src = (modele / fiche["modele"]["sous_programme_frottement"]).read_text(encoding="latin-1")
     zones = list(fiche["zones_fortran"])
@@ -152,7 +248,7 @@ def ecrire_dossiers_cas(plan: pd.DataFrame, fiche: dict, modele: Path, dossier: 
         (d / Path(fiche["modele"]["sous_programme_frottement"]).name).write_text(
             ecrire_fortran(f_src, ks), encoding="latin-1")
         (d / fiche["modele"]["fichier_cas"]).write_text(
-            ecrire_cas(cas_src, ligne, fiche), encoding="latin-1")
+            ecrire_cas(cas_src, ligne, fiche, duree_h, campagne), encoding="latin-1")
 
 
 def commit_modele(modele: Path) -> str | None:
@@ -166,18 +262,51 @@ def commit_modele(modele: Path) -> str | None:
 # ---------------------------------------------------------------------------
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--campagne", required=True, help="nom du dossier, ex. 2027-01-15_frottement-5g")
-    ap.add_argument("--n", type=int, default=50, help="nombre de simulations (défaut 50)")
-    ap.add_argument("--graine", type=int, default=1, help="graine aléatoire (reproductibilité)")
+    ap.add_argument("--reglages", type=Path, default=rg.REGLAGES_DEFAUT,
+                    help="fichier de réglages (défaut config/calage.yaml)")
+    ap.add_argument("--campagne", help="nom du dossier (défaut : campagne.nom des réglages)")
+    ap.add_argument("--n", type=int, help="nombre de cas du plan initial (défaut : plan_initial.n)")
+    ap.add_argument("--graine", type=int, help="graine aléatoire (défaut : plan_initial.graine)")
+    ap.add_argument("--vague", type=int,
+                    help="écrit seulement les dossiers de cas de cette vague, lue dans plan.csv")
+    ap.add_argument("--ecraser", action="store_true",
+                    help="autorise à remplacer un plan.csv qui contient déjà des vagues EGO")
     ap.add_argument("--fiche", type=Path, default=FICHE_DEFAUT)
     ap.add_argument("--modele", type=Path, help="copie locale du dépôt du modèle (écrit les cas)")
     args = ap.parse_args()
 
+    r = rg.lire_reglages(args.reglages)
+    campagne = args.campagne or r["campagne"]["nom"]
+    if not campagne:
+        ap.error("nom de campagne absent : --campagne ou campagne.nom dans les réglages")
+    n = args.n if args.n is not None else int(r["plan_initial"]["n"])
+    graine = args.graine if args.graine is not None else int(r["plan_initial"]["graine"])
+    r["campagne"]["nom"], r["plan_initial"]["n"], r["plan_initial"]["graine"] = campagne, n, graine
+    actifs = r["campagne"]["parametres_actifs"]
+    duree_h = r["campagne"]["duree_simulee_h"]
     fiche = lire_fiche(args.fiche)
-    plan = construire_plan(fiche, args.n, args.graine)
-    print(controler_plan(plan, fiche))
+    dossier = RACINE / "campagnes" / campagne
 
-    dossier = RACINE / "campagnes" / args.campagne
+    if args.vague is not None:                       # dossiers de cas d'une vague existante
+        if not args.modele:
+            ap.error("--vague demande --modele (copie locale du dépôt du modèle)")
+        plan = pd.read_csv(dossier / "plan.csv")
+        vague = plan[plan["vague"] == args.vague]
+        if vague.empty:
+            ap.error(f"aucun cas de la vague {args.vague} dans {dossier / 'plan.csv'}")
+        ecrire_dossiers_cas(vague, fiche, args.modele, dossier / "cas", duree_h, campagne)
+        print(f"{len(vague)} dossiers de cas (vague {args.vague}) écrits dans {dossier / 'cas'}")
+        return
+
+    if (dossier / "plan.csv").exists() and not args.ecraser:
+        ancien = pd.read_csv(dossier / "plan.csv")
+        if (ancien["vague"] > 0).any():
+            ap.error(f"{dossier / 'plan.csv'} contient déjà des vagues EGO : "
+                     "--ecraser pour le remplacer quand même")
+
+    plan = construire_plan(fiche, n, graine, actifs=actifs)
+    print(controler_plan(plan, fiche, actifs))
+
     dossier.mkdir(parents=True, exist_ok=True)
     plan.to_csv(dossier / "plan.csv", index=False, float_format="%.6g")
 
@@ -186,19 +315,20 @@ def main() -> None:
         print(f"ATTENTION : le modèle local est au commit {commit}, "
               f"la fiche a été établie sur {fiche['modele']['commit']}.")
     meta = {
-        "campagne": args.campagne,
+        "campagne": campagne,
         "cree_le": dt.date.today().isoformat(),
         "modele": {**fiche["modele"], "commit_utilise": commit or "non renseigné"},
         "fiche": str(args.fiche.relative_to(RACINE)) if args.fiche.is_relative_to(RACINE) else str(args.fiche),
         "plan": {"methode": "hypercube latin optimisé (scipy qmc, random-cd)",
-                 "n": args.n, "graine": args.graine},
+                 "n": n, "graine": graine},
+        "reglages": r,
     }
     with open(dossier / "campagne.yaml", "w", encoding="utf-8") as f:
         yaml.safe_dump(meta, f, allow_unicode=True, sort_keys=False)
 
     if args.modele:
-        ecrire_dossiers_cas(plan, fiche, args.modele, dossier / "cas")
-        print(f"{args.n} dossiers de cas écrits dans {dossier / 'cas'}")
+        ecrire_dossiers_cas(plan, fiche, args.modele, dossier / "cas", duree_h, campagne)
+        print(f"{n} dossiers de cas écrits dans {dossier / 'cas'}")
     print(f"Plan écrit dans {dossier / 'plan.csv'}")
 
 

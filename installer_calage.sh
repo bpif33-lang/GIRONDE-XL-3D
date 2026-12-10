@@ -6,9 +6,9 @@
 #   1. récupère la branche calage (clone la première fois, mise à jour ensuite) ;
 #   2. crée un environnement Python isolé (.venv) dans le dossier du dépôt ;
 #   3. installe les bibliothèques (numpy, pandas, pyyaml, scipy, scikit-learn, openturns) ;
-#   4. rend les modules generer_plan, metamodele et critere importables directement ;
+#   4. rend les modules generer_plan, reglages, metamodele, critere et ego importables directement ;
 #   5. ajoute le noyau Jupyter « Calage Gironde XL » ;
-#   6. lance l'essai sur la campagne fictive (sans TELEMAC).
+#   6. lance l'essai sur la campagne fictive (sans TELEMAC) : krigeage, puis boucle EGO.
 #
 # Utilisation :
 #   bash installer_calage.sh                      # installe dans ~/calage-gironde
@@ -70,7 +70,7 @@ fi
 etape "Ajout des dossiers plan/ et notebooks/ au chemin de Python"
 SITE=$("$PY" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
 printf '%s\n%s\n' "$DOSSIER/plan" "$DOSSIER/notebooks" > "$SITE/calage_gironde.pth"
-"$PY" -c 'import generer_plan, metamodele, critere' || echec "les modules de calage ne s'importent pas."
+"$PY" -c 'import generer_plan, reglages, metamodele, critere, ego' || echec "les modules de calage ne s'importent pas."
 
 # 5. Noyau Jupyter ------------------------------------------------------------
 etape "Ajout du noyau Jupyter « $TITRE_NOYAU »"
@@ -79,6 +79,8 @@ etape "Ajout du noyau Jupyter « $TITRE_NOYAU »"
 # 6. Essai --------------------------------------------------------------------
 etape "Essai sur la campagne fictive (moteur $MOTEUR, sans TELEMAC)"
 "$PY" -W ignore notebooks/essai_campagne_fictive.py --moteur "$MOTEUR"
+etape "Essai de la boucle EGO sur la campagne fictive (réglages de config/calage.yaml)"
+"$PY" -W ignore notebooks/essai_campagne_fictive.py --boucle --moteur "$MOTEUR"
 
 echo
 echo "Installation terminée."

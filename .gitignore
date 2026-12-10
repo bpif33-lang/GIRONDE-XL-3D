@@ -9,3 +9,6 @@ campagnes/*/resultats/
 __pycache__/
 .ipynb_checkpoints/
 .venv/
+
+# Essai de la boucle EGO sur la fonction fictive
+campagnes/essai_fictif/

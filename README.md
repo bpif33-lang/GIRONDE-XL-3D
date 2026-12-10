@@ -11,9 +11,9 @@ validation par TELEMAC. Références : Zaoui et al. 2019 ; Goeury et al. 2020.
 
 | Dossier | Contenu |
 |---|---|
-| `config/` | Fiche des paramètres de calage : noms, bornes, échelles, zones du Fortran concernées |
-| `plan/` | Générateur de plan d'expériences (hypercube latin) et écriture des cas TELEMAC |
-| `notebooks/` | Notebook de métamodèle (krigeage, validation croisée, EGO) |
+| `config/` | `parametres.yaml` (quoi caler : paramètres, bornes), `critere.yaml` (critère J), `calage.yaml` (réglages d'une campagne : plan initial, vagues EGO, arrêt, krigeage) |
+| `plan/` | Générateur de plan d'expériences (hypercube latin), écriture des cas TELEMAC, lecture des réglages, orchestrateur LISOS |
+| `notebooks/` | `prise_en_main.ipynb` (krigeage, validation croisée), `boucle_ego.ipynb` (vagues EGO) et leurs modules |
 | `campagnes/` | Une campagne par dossier : plan, référence du modèle, erreurs, métamodèle |
 
 ## Lien avec le modèle
@@ -27,6 +27,13 @@ changent que si le paramétrage lui-même change (par exemple de nouvelles zones
 
 1. Fiche des paramètres → 2. plan (hypercube latin) → 3. simulations TELEMAC sur JNDF →
 4. évaluation des erreurs → 5. métamodèle et vagues EGO (retour en 3) → 6. validation par TELEMAC.
+
+Les étapes 3 à 5 se répètent par vagues avec `notebooks/boucle_ego.ipynb` : le notebook propose les cas
+d'une vague, puis `python plan/orchestrateur.py --vague <k> --oui` les lance sur LISOS (un commit par cas
+sur le dépôt GitLab du modèle, dont le webhook déclenche la simulation), récupère chaque résultat dès
+qu'il apparaît (`lisos-download`) et fait le bilan des cas reçus et manquants. Sans `--oui`,
+l'orchestrateur vérifie tout à blanc. Tous les réglages sont dans `config/calage.yaml`. Avant une vraie campagne, le même notebook
+déroule seul la boucle sur une fonction fictive (`CAMPAGNE = None`).
 
 Les résultats de simulation et les cas générés ne sont pas versionnés ; seuls le plan, la référence
 du modèle et les tableaux d'erreurs de chaque campagne le sont.

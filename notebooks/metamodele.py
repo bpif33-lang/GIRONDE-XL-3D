@@ -1,6 +1,6 @@
 """Krigeage du critère de calage et validation croisée.
 
-Le métamodèle porte sur y = log(J), en fonction des 7 paramètres ramenés dans [0, 1]
+Le métamodèle porte sur y = log(J), en fonction des paramètres actifs ramenés dans [0, 1]
 (bornes de la fiche des paramètres). Deux moteurs, même interface :
   - « openturns » (référence, méthode EDF) : covariance de Matérn 5/2 anisotrope,
     tendance constante, portées estimées par maximum de vraisemblance ;
@@ -11,6 +11,10 @@ Usage :
     moyenne, ecart_type = km.predire(U_nouveaux)
     km.portees                                # une portée par paramètre (dans [0, 1])
     cv = validation_croisee(U, y, moteur="openturns")   # Q², résidus normalisés
+
+Les bornes des portées et le nombre de départs de l'optimisation (OpenTURNS) ont les
+valeurs par défaut ci-dessous ; on peut les changer à l'appel (portee_min=, portee_max=,
+n_departs=), ce que fait la boucle EGO à partir de config/calage.yaml.
 """
 from __future__ import annotations
 
@@ -37,7 +41,8 @@ class Krigeage:
 # Moteur OpenTURNS
 # ---------------------------------------------------------------------------
 def _ajuster_openturns(U: np.ndarray, y: np.ndarray, portees_fixees=None,
-                       sigma_fixe=None) -> Krigeage:
+                       sigma_fixe=None, portee_min=PORTEE_MIN, portee_max=PORTEE_MAX,
+                       n_departs=N_DEPARTS) -> Krigeage:
     import openturns as ot
 
     n, d = U.shape
@@ -49,12 +54,12 @@ def _ajuster_openturns(U: np.ndarray, y: np.ndarray, portees_fixees=None,
     if not optimiser:
         cov.setScale(list(portees_fixees))
         cov.setAmplitude([sigma_fixe])
-    bornes = ot.Interval([PORTEE_MIN] * d, [PORTEE_MAX] * d)
+    bornes = ot.Interval([portee_min] * d, [portee_max] * d)
     # Vraisemblance multimodale : un seul départ (portées à 0,3) reste souvent bloqué près
     # du point de départ. On lance l'optimiseur depuis plusieurs jeux de portées tirés en
     # hypercube latin, sur une échelle logarithmique entre les bornes.
-    departs = np.exp(np.log(PORTEE_MIN) + qmc.LatinHypercube(d=d, seed=0).random(N_DEPARTS)
-                     * (np.log(PORTEE_MAX) - np.log(PORTEE_MIN)))
+    departs = np.exp(np.log(portee_min) + qmc.LatinHypercube(d=d, seed=0).random(n_departs)
+                     * (np.log(portee_max) - np.log(portee_min)))
     multi = ot.MultiStart(ot.TNC(), ot.Sample(departs))
 
     if hasattr(ot, "GaussianProcessFitter"):          # OpenTURNS >= 1.24
@@ -100,14 +105,15 @@ def _ajuster_openturns(U: np.ndarray, y: np.ndarray, portees_fixees=None,
 # Moteur scikit-learn (secours)
 # ---------------------------------------------------------------------------
 def _ajuster_sklearn(U: np.ndarray, y: np.ndarray, portees_fixees=None,
-                     sigma_fixe=None) -> Krigeage:
+                     sigma_fixe=None, portee_min=PORTEE_MIN, portee_max=PORTEE_MAX,
+                     n_departs=N_DEPARTS) -> Krigeage:
     from sklearn.gaussian_process import GaussianProcessRegressor
     from sklearn.gaussian_process.kernels import ConstantKernel, Matern
 
     d = U.shape[1]
     if portees_fixees is None:
         noyau = ConstantKernel(np.var(y) or 1.0, (1e-4, 1e4)) * Matern(
-            length_scale=[0.3] * d, length_scale_bounds=(PORTEE_MIN, PORTEE_MAX), nu=2.5)
+            length_scale=[0.3] * d, length_scale_bounds=(portee_min, portee_max), nu=2.5)
         gp = GaussianProcessRegressor(noyau, normalize_y=False, alpha=1e-8,
                                       n_restarts_optimizer=5, random_state=0)
     else:
@@ -139,7 +145,7 @@ def ajuster(U: np.ndarray, y: np.ndarray, moteur: str = "openturns", **kw) -> Kr
 # ---------------------------------------------------------------------------
 # Validation croisée
 # ---------------------------------------------------------------------------
-def validation_croisee(U: np.ndarray, y: np.ndarray, moteur: str = "openturns") -> dict:
+def validation_croisee(U: np.ndarray, y: np.ndarray, moteur: str = "openturns", **kw) -> dict:
     """Validation croisée « un cas retiré à la fois ».
 
     Les portées sont estimées une fois sur tous les cas, puis gardées fixes pour chaque
@@ -148,13 +154,13 @@ def validation_croisee(U: np.ndarray, y: np.ndarray, moteur: str = "openturns") 
     à peu près une loi normale centrée réduite, l'incertitude du krigeage est fiable.
     """
     U, y = np.asarray(U, float), np.asarray(y, float).ravel()
-    complet = ajuster(U, y, moteur)
+    complet = ajuster(U, y, moteur, **kw)
     n = len(y)
     pred, sig = np.empty(n), np.empty(n)
     for i in range(n):
         garde = np.arange(n) != i
         km = ajuster(U[garde], y[garde], moteur, portees_fixees=complet.portees,
-                     sigma_fixe=complet.ecart_type_processus)
+                     sigma_fixe=complet.ecart_type_processus, **kw)
         m, s = km.predire(U[i:i + 1])
         pred[i], sig[i] = m[0], max(s[0], 1e-12)
     q2 = 1.0 - np.sum((y - pred) ** 2) / np.sum((y - y.mean()) ** 2)
