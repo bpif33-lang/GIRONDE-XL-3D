@@ -40,6 +40,15 @@ indicateurs:
     transformation: un_moins
     seuil: {embouchure_pauillac: 0.05, pauillac_bordeaux: 0.05}   # 1 - 0,95
 
+# Comparaison simulation / observations (plan/calculer_erreurs.py). Marégraphes : config/stations.yaml.
+comparaison:
+  variable: FREE SURFACE      # variable du .slf 2D (m IGN69), ramenée en m ZH avec le dzh de chaque station
+  couverture_min: 0.8         # part minimale d'observations sur la fenêtre comparée ; en dessous : valeurs vides
+  ecart_obs_max_min: 15       # trou maximal (min) dans les observations pour interpoler à l'heure simulée
+  lissage_obs_min: 20         # moyenne glissante des observations pour repérer les pleines et basses mers
+  demi_fenetre_extremum_min: 60   # instant et hauteur d'une pleine (basse) mer : parabole ajustée sur +/- 60 min
+  appariement_max_h: 3        # écart maximal entre une pleine (basse) mer simulée et observée pour les apparier
+
 # Indicateurs calculés et conservés dans erreurs.csv, mais hors du critère.
 indicateurs_suivis: [biais_niveau, dephasage]
 

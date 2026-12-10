@@ -204,7 +204,8 @@ def bilan(j: pd.DataFrame) -> str:
     if non_lances:
         lignes.append(f"Non lancés ({len(non_lances)}) : {', '.join(non_lances)}")
     if not manquants and not non_lances:
-        lignes.append("Tous les résultats sont là. Étape suivante : calcul des erreurs (erreurs.csv).")
+        lignes.append("Tous les résultats sont là. Étape suivante : python plan/calculer_erreurs.py "
+                      "(mêmes --campagne et --reglages) pour compléter erreurs.csv.")
     return "\n".join(lignes)
 
 
