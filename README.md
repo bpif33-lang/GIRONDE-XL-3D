@@ -32,7 +32,7 @@ Les étapes 3 à 5 se répètent par vagues avec `notebooks/boucle_ego.ipynb` : 
 d'une vague, puis `python plan/orchestrateur.py --vague <k> --oui` les lance sur LISOS (un commit par cas
 sur le dépôt GitLab du modèle, dont le webhook déclenche la simulation), récupère chaque résultat dès
 qu'il apparaît (`lisos-download`) et fait le bilan des cas reçus et manquants. Sans `--oui`,
-l'orchestrateur vérifie tout à blanc. Tous les réglages sont dans `config/calage.yaml`. Avant une vraie campagne, le même notebook
+l'orchestrateur vérifie tout à blanc. Pour une vraie campagne, le plus pratique est `bash plan/lancer_campagne.sh --campagne <nom> --vague <k> --reglages <fichier> --oui` : l'orchestrateur tourne en arrière-plan, son journal s'affiche et l'affichage s'arrête tout seul à la fin (Ctrl+C l'arrête plus tôt sans arrêter le calcul). Tous les réglages sont dans `config/calage.yaml`. Avant une vraie campagne, le même notebook
 déroule seul la boucle sur une fonction fictive (`CAMPAGNE = None`).
 
 Les résultats de simulation et les cas générés ne sont pas versionnés ; seuls le plan, la référence
