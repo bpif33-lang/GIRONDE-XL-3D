@@ -224,7 +224,8 @@ def ecrire_sorties(source: str, sorties: dict | None) -> str:
     """Période d'écriture des résultats et variables des fichiers 2D et 3D (section sorties
     des réglages). Une valeur absente ou null laisse le .cas tel quel.
 
-    Avec TELEMAC-3D, GRAPHIC PRINTOUT PERIOD (en nombre de pas) vaut pour les deux fichiers.
+    Avec TELEMAC-3D, GRAPHIC PRINTOUT PERIOD et NUMBER OF FIRST TIME STEP FOR GRAPHIC PRINTOUTS
+    (en nombre de pas) valent pour les deux fichiers.
     """
     sorties = sorties or {}
     sortie = source
@@ -235,6 +236,17 @@ def ecrire_sorties(source: str, sorties: dict | None) -> str:
             raise ValueError(f"sorties.periode_s ({sorties['periode_s']} s) doit être un multiple "
                              f"du pas de temps du .cas ({dt_s:g} s)")
         sortie = remplacer_mot_cle(sortie, "GRAPHIC PRINTOUT PERIOD", str(n))
+    if sorties.get("debut_sortie_h") is not None:
+        n0 = round(float(sorties["debut_sortie_h"]) * 3600.0 / pas_de_temps(source))
+        cle = "NUMBER OF FIRST TIME STEP FOR GRAPHIC PRINTOUTS"
+        if re.search(rf"^{cle}\s*[=:]", sortie, re.MULTILINE):
+            sortie = remplacer_mot_cle(sortie, cle, str(n0))
+        else:                       # absent du .cas : ajouté juste après GRAPHIC PRINTOUT PERIOD
+            motif = re.compile(r"^(GRAPHIC PRINTOUT PERIOD\s*[=:].*)$", re.MULTILINE)
+            sortie, nb = motif.subn(lambda m: f"{m.group(1)}\n{cle} = {n0}", sortie)
+            if nb != 1:
+                raise ValueError("GRAPHIC PRINTOUT PERIOD introuvable : impossible d'ajouter "
+                                 "le premier pas d'écriture")
     for dim in ("2d", "3d"):
         v = sorties.get(f"variables_{dim}")
         if v is not None:

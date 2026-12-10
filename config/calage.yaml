@@ -21,6 +21,9 @@ sorties:                       # écrits dans le .cas de chaque cas ; null : val
   periode_s: 60                # période d'écriture des résultats, en secondes (multiple de TIME STEP).
                                # Avec TELEMAC-3D elle vaut pour les fichiers 2D et 3D.
                                # 60 s : heure des pleines et basses mers à la minute (seuil CCTP : 10 min).
+  debut_sortie_h: 12.5         # rien n'est écrit avant 12,5 h simulées : le 1er cycle de marée sert de mise
+                               # en régime et n'entre pas dans les erreurs. Allège les fichiers d'un tiers
+                               # pour 37 h (environ 3,1 Go en 3D sur LISOS, 350 Mo en 2D par cas).
   variables_2d: S              # surface libre seule : seule variable utile au calcul des erreurs
                                # (environ 520 Mo par cas pour 37 h, contre 9 variables à l'origine).
   variables_3d: Z              # minimum exigé par TELEMAC-3D ; le fichier 3D n'est pas téléchargé.

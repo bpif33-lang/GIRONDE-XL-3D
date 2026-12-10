@@ -27,6 +27,7 @@ DEFAUTS: dict = {
     },
     "sorties": {                     # écrits dans le .cas de chaque cas ; None : valeur du .cas gardée
         "periode_s": None,           # période d'écriture des résultats (s), multiple de TIME STEP
+        "debut_sortie_h": None,      # heure simulée de la première écriture (mise en régime non écrite)
         "variables_2d": None,        # VARIABLES FOR 2D GRAPHIC PRINTOUTS, ex. "S"
         "variables_3d": None,        # VARIABLES FOR 3D GRAPHIC PRINTOUTS, ex. "Z"
     },
@@ -122,6 +123,13 @@ def verifier(r: dict) -> None:
     periode = r["sorties"]["periode_s"]
     if periode is not None and float(periode) <= 0:
         raise ValueError("sorties.periode_s doit être positive (ou null)")
+    debut = r["sorties"]["debut_sortie_h"]
+    if debut is not None:
+        if float(debut) < 0:
+            raise ValueError("sorties.debut_sortie_h doit être positive ou nulle (ou null)")
+        if duree is not None and float(debut) >= float(duree):
+            raise ValueError(f"sorties.debut_sortie_h ({debut} h) doit être inférieure à "
+                             f"campagne.duree_simulee_h ({duree} h) : rien ne serait écrit")
     if int(arret["vagues_sans_baisse"]) < 1:
         raise ValueError("arret.vagues_sans_baisse doit valoir au moins 1")
 
