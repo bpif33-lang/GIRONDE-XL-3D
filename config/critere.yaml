@@ -1,0 +1,48 @@
+# Critère agrégé de calage – Gironde XL
+# Statut : PROJET, à valider par le GPMB.
+#
+# Principe : chaque erreur est divisée par le seuil visé au CCTP (article 6.2) pour son
+# tronçon, puis élevée au carré. Une erreur égale au seuil vaut donc 1, quel que soit
+# l'indicateur. Le critère J est la moyenne pondérée de ces termes :
+#
+#   J = somme_t W_t * moyenne_{s dans t} [ somme_i w_i * (e_{s,i} / seuil_{t,i})^2 ] / somme_i w_i
+#
+# avec t = tronçon, s = station, i = indicateur. J <= 1 signifie qu'en moyenne les erreurs
+# sont dans les objectifs visés. Les deux tronçons pèsent autant, quel que soit leur nombre
+# de stations, pour que l'amont ne soit pas noyé sous les stations aval.
+
+troncons:
+  embouchure_pauillac:
+    poids: 0.5
+    stations: [Royan, Port-Bloc, Richard, Lamena, Pauillac]
+  pauillac_bordeaux:
+    poids: 0.5
+    stations: [Fort-Médoc, Le Marquis, Bordeaux]
+
+# Indicateurs du calcul (codes utilisés dans erreurs.csv).
+# Seuils : valeurs entre crochets de l'article 6.2 du CCTP (objectifs visés, à confirmer).
+indicateurs:
+  rmse_niveau:            # erreur quadratique moyenne sur les niveaux
+    unite: m
+    poids: 1.0
+    seuil: {embouchure_pauillac: 0.10, pauillac_bordeaux: 0.15}
+  err_hauteur_pmbm:       # erreur quadratique sur la hauteur des pleines et basses mers
+    unite: m
+    poids: 1.0
+    seuil: {embouchure_pauillac: 0.10, pauillac_bordeaux: 0.15}
+  err_heure_pmbm:         # erreur quadratique sur l'heure des pleines et basses mers
+    unite: min
+    poids: 1.0
+    seuil: {embouchure_pauillac: 10, pauillac_bordeaux: 15}
+  nash:                   # critère de Nash, utilisé sous la forme (1 - Nash)
+    unite: "-"
+    poids: 1.0
+    transformation: un_moins
+    seuil: {embouchure_pauillac: 0.05, pauillac_bordeaux: 0.05}   # 1 - 0,95
+
+# Indicateurs calculés et conservés dans erreurs.csv, mais hors du critère.
+indicateurs_suivis: [biais_niveau, dephasage]
+
+# Le krigeage porte sur log(J) : J varie sur plusieurs ordres de grandeur dans l'espace des
+# paramètres, et le logarithme rend la surface plus régulière.
+transformation_krigeage: log
