@@ -1,0 +1,11 @@
+# Cas générés et résultats de simulation : jamais versionnés
+campagnes/*/cas/
+campagnes/*/resultats/
+*.slf
+*.res
+*.sortie
+
+# Python / Jupyter
+__pycache__/
+.ipynb_checkpoints/
+.venv/
