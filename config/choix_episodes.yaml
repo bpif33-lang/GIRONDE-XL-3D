@@ -1,0 +1,33 @@
+# Recherche des épisodes de calage – Gironde XL (plan/choisir_episodes.py)
+# But : proposer des épisodes qui croisent le marnage (vives-eaux / mortes-eaux) et le débit
+# fluvial (étiage / crue), avec des observations complètes aux 8 marégraphes. Le choix final
+# reste humain : le script propose, on recopie les épisodes retenus dans config/calage.yaml.
+
+periode:                       # période où chercher (dates UTC)
+  debut: 2025-01-01
+  fin: 2026-11-30
+
+debits:                        # stations Hub'Eau (code site), débits moyens journaliers (QmnJ)
+  Garonne: O9000010            # La Garonne au Mas-d'Agenais et à Tonneins
+  Dordogne: P5550010           # La Dordogne à Pessac-sur-Dordogne
+                               # Le débit retenu est la somme Garonne + Dordogne.
+
+maregraphe_marnage: Port-Bloc  # station de référence du marnage, image du coefficient de marée
+                               # (nom de config/stations.yaml)
+
+classes:                       # seuils en quantiles sur la période
+  bas: 0.25                    # mortes-eaux : marnage <= quantile 25 % ; étiage : débit <= quantile 25 %
+  haut: 0.75                   # vives-eaux : marnage >= quantile 75 % ; crue : débit >= quantile 75 %
+
+completude_min: 0.95           # part minimale de données présentes à chaque marégraphe,
+                               # sur la partie comparée de l'épisode
+propositions_par_classe: 3     # nombre d'épisodes proposés par classe (sans recouvrement)
+
+exclure:                       # périodes à ne pas proposer (dates UTC)
+  - {debut: 2026-02-08, fin: 2026-02-28, motif: "validation : tempêtes Nils et Pedro"}
+
+dossier_cache: donnees         # téléchargements gardés ici (relatif au dépôt) : pas de second
+                               # téléchargement si on relance avec d'autres réglages
+
+# La durée des épisodes et la partie comparée (après la mise en régime) sont lues dans
+# config/calage.yaml : campagne.duree_simulee_h et sorties.debut_sortie_h.

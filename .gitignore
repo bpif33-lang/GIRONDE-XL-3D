@@ -12,3 +12,6 @@ __pycache__/
 
 # Essai de la boucle EGO sur la fonction fictive
 campagnes/essai_fictif/
+
+# Téléchargements (Hub'Eau, data.shom) et sorties de choisir_episodes.py
+donnees/

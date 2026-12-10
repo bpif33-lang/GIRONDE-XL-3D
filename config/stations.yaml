@@ -1,0 +1,19 @@
+# Marégraphes du calage – Gironde XL
+# Repris du script GPMB « Script de comparaison de niveau d'eau en Gironde : selafin et data shom »
+# (dossier Drive Biblio). Les noms sont ceux de config/critere.yaml.
+#   id_shom : identifiant de la station sur data.shom.fr (API services.data.shom.fr/maregraphie)
+#   x, y    : position en Lambert-93 (m), pour lire la surface libre dans le .slf
+#   dzh     : décalage 0 IGN69 -> 0 ZH (m) : niveau en m ZH = surface libre TELEMAC (m IGN69) + dzh
+stations:
+  Royan:       {id_shom: 308,  x: 386262.636, y: 6510342.004, dzh: 2.990}
+  Port-Bloc:   {id_shom: 297,  x: 383365.0,   y: 6504694.0,   dzh: 2.831}
+  Richard:     {id_shom: 150,  x: 393492.922, y: 6491420.236, dzh: 2.859}
+  Lamena:      {id_shom: 191,  x: 402848.867, y: 6477829.507, dzh: 2.817}
+  Pauillac:    {id_shom: 779,  x: 406074.518, y: 6464609.980, dzh: 2.539}   # Pauillac-Trompeloup
+  Fort-Médoc:  {id_shom: 6117, x: 409157.659, y: 6453228.723, dzh: 2.26}
+  Le Marquis:  {id_shom: 669,  x: 419611.065, y: 6440086.281, dzh: 1.878}
+  Bordeaux:    {id_shom: 196,  x: 419444.0,   y: 6424180.0,   dzh: 1.812}
+
+# Source des observations SHOM (paramètre « sources » de l'API ; 1 : données brutes haute fréquence,
+# pas de 5 min à Royan). Celle du script GPMB.
+source_shom: 1
