@@ -8,7 +8,7 @@ periode:                       # période où chercher (dates UTC)
   fin: 2026-11-30
 
 debits:                        # stations Hub'Eau (code site), débits moyens journaliers (QmnJ)
-  Garonne: O9000010            # La Garonne au Mas-d'Agenais et à Tonneins
+  Garonne: O9190010            # La Garonne à La Réole (condition limite amont du modèle)
   Dordogne: P5550010           # La Dordogne à Pessac-sur-Dordogne
                                # Le débit retenu est la somme Garonne + Dordogne.
 

@@ -76,8 +76,10 @@ def debits_journaliers(code_site: str, debut: str, fin: str, cache: Path) -> pd.
     data = lire_json(f"{URL_HUBEAU}?{urllib.parse.urlencode(params)}").get("data", [])
     if not data:
         raise RuntimeError(f"Hub'Eau : aucun débit pour {code_site} entre {debut} et {fin}")
+    # Hub'Eau peut renvoyer chaque jour deux fois (valeur de la station et du site) : une par date
     s = pd.Series({pd.Timestamp(d["date_obs_elab"]): d["resultat_obs_elab"] / 1000.0   # l/s -> m3/s
-                   for d in data if d.get("resultat_obs_elab") is not None}).sort_index()
+                   for d in sorted(data, key=lambda d: d.get("code_station") is not None)
+                   if d.get("resultat_obs_elab") is not None}).sort_index()
     s.name = code_site
     fichier.parent.mkdir(parents=True, exist_ok=True)
     s.to_csv(fichier)
