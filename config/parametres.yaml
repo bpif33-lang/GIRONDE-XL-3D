@@ -1,0 +1,94 @@
+# Fiche des paramètres de calage – Gironde XL
+# Statut : PROJET, à valider par le GPMB (bornes et regroupement marqués « à valider »).
+
+modele:
+  depot: https://github.com/bpif33-lang/GIRONDE-XL-3D
+  branche: main
+  commit: 7a6c67b86fd5bb84b966467787862f52ccc05a40   # état lu pour établir cette fiche (2026-11-30)
+  fichier_cas: t3d_hydro_R45_waqtel2-gaia_T6_26012023.dat
+  sous_programme_frottement: user_fortranR45/strche_EGIS_3.f
+
+# ---------------------------------------------------------------------------
+# 1. Frottement de fond
+# ---------------------------------------------------------------------------
+# LAW OF BOTTOM FRICTION = 5 : loi de Nikuradse. Les valeurs KF sont des hauteurs de
+# rugosité ks en mètres (pas des Strickler). Elles vont de 1e-5 à 7,3e-2 m : on cale
+# donc en log10(ks).
+#
+# strche_EGIS_3.f définit 9 zones par des tests sur les coordonnées (Lambert-93),
+# évalués dans l'ordre (IF / ELSEIF) : un nœud prend la première zone dont il remplit
+# la condition. Les valeurs sont écrites en dur dans le Fortran.
+# Localisation déduite des coordonnées seules : HYPOTHÈSE à vérifier sur le maillage.
+
+zones_fortran:
+  KF1: {ks_actuel: 1.0e-3, condition: "Y-X >= 6098000 ou X < 387000",           localisation_supposee: "mer / plateau"}
+  KF2: {ks_actuel: 2.0e-3, condition: "Y > 6475000 et X > 380000",               localisation_supposee: "estuaire aval (embouchure)"}
+  KF3: {ks_actuel: 1.0e-4, condition: "Y > 6455000 et X > 380000",               localisation_supposee: "estuaire central"}
+  KF4: {ks_actuel: 1.0e-5, condition: "Y > 6438000 et X > 380000",               localisation_supposee: "estuaire amont (jusqu'au Bec d'Ambès)"}
+  KF5: {ks_actuel: 1.0e-5, condition: "421600 <= X < 450000 et Y >= 6419710",    localisation_supposee: "Dordogne aval"}
+  KF6: {ks_actuel: 7.3e-2, condition: "X >= 450000 et 6414000 < Y < 6426000",    localisation_supposee: "Dordogne amont"}
+  KF7: {ks_actuel: 1.0e-5, condition: "417927 <= X < 426000 et Y < 6441600",     localisation_supposee: "Garonne, Bec d'Ambès – Bordeaux"}
+  KF8: {ks_actuel: 1.0e-5, condition: "X > 426000 et Y > 6392000",               localisation_supposee: "Garonne amont de Bordeaux"}
+  KF9: {ks_actuel: 7.3e-2, condition: "reste du domaine",                        localisation_supposee: "Garonne amont lointaine / reste"}
+
+# Regroupement en 5 paramètres (évaluation de départ du CCTP).
+# Le rattachement de KF3 est à trancher (estuaire aval ou amont) : proposé ici en amont.
+# Bornes : ±1 décade autour de la valeur actuelle par défaut, À VALIDER.
+groupes_frottement:
+  - nom: f_mer
+    zones: [KF1]
+    type: valeur            # log10(ks) appliqué à la zone
+    echelle: log10
+    reference: -3.0
+    bornes: [-4.0, -2.0]
+  - nom: f_estuaire_aval
+    zones: [KF2]
+    type: valeur
+    echelle: log10
+    reference: -2.7
+    bornes: [-4.0, -1.7]
+  - nom: f_estuaire_amont
+    zones: [KF3, KF4]       # KF3 et KF4 ont aujourd'hui des valeurs différentes
+    type: valeur
+    echelle: log10
+    reference: -4.5         # entre 1e-4 et 1e-5 ; à revoir si les deux zones restent distinctes
+    bornes: [-5.5, -3.0]
+  - nom: f_garonne_bordeaux
+    zones: [KF7]
+    type: valeur
+    echelle: log10
+    reference: -5.0
+    bornes: [-6.0, -3.0]
+  - nom: m_dordogne_garonne_amont
+    zones: [KF5, KF6, KF8, KF9]
+    type: multiplicateur    # coefficient commun appliqué aux ks actuels de chaque zone
+    echelle: log10
+    reference: 0.0          # facteur 1
+    bornes: [-1.0, 1.0]     # facteur de 0,1 à 10
+
+# ---------------------------------------------------------------------------
+# 2. Marée à la limite marine (mots-clés du fichier .cas, aucun Fortran à modifier)
+# ---------------------------------------------------------------------------
+maree:
+  - nom: c_niveau_moyen
+    mot_cle: COEFFICIENT TO CALIBRATE SEA LEVEL
+    echelle: lineaire
+    reference: 0.35         # ancienne valeur en commentaire dans le .cas : 0.469
+    bornes: [0.20, 0.50]    # À VALIDER
+  - nom: c_marnage
+    mot_cle: COEFFICIENT TO CALIBRATE TIDAL RANGE
+    echelle: lineaire
+    reference: 0.95         # ancienne valeur en commentaire dans le .cas : 0.90
+    bornes: [0.85, 1.05]    # À VALIDER
+
+# ---------------------------------------------------------------------------
+# 3. Injection des valeurs dans TELEMAC
+# ---------------------------------------------------------------------------
+# Marée : le générateur écrit les deux coefficients dans le .cas de chaque simulation.
+# Frottement : les KF sont en dur dans strche_EGIS_3.f. Pour éviter une recompilation
+# par simulation, il faut que le sous-programme lise les 9 valeurs dans un petit fichier
+# (par exemple via un FORMATTED DATA FILE libre). C'est une modification du modèle
+# (branche main), à décider séparément.
+injection:
+  maree: fichier_cas
+  frottement: fichier_coefficients   # suppose la modification de strche_EGIS_3.f
