@@ -203,6 +203,46 @@ def ecrire_duree(source: str, duree_h: float) -> str:
     return sortie
 
 
+def pas_de_temps(source: str) -> float:
+    """TIME STEP du .cas, en secondes."""
+    pas = re.search(r"^TIME STEP\s*[=:]\s*([0-9.eEdD+-]+)", source, re.MULTILINE)
+    if not pas:
+        raise ValueError("TIME STEP introuvable dans le .cas")
+    return float(pas.group(1).lower().replace("d", "e"))
+
+
+def remplacer_mot_cle(source: str, mot_cle: str, valeur: str) -> str:
+    """Remplace la valeur d'un mot-clé du .cas écrit sur une seule ligne (commentaire compris)."""
+    motif = re.compile(rf"^({re.escape(mot_cle)}\s*[=:][ \t]*).*$", re.MULTILINE)
+    sortie, nb = motif.subn(lambda m: m.group(1) + valeur, source)
+    if nb != 1:
+        raise ValueError(f"{mot_cle} : {nb} occurrences au lieu d'une dans le .cas")
+    return sortie
+
+
+def ecrire_sorties(source: str, sorties: dict | None) -> str:
+    """Période d'écriture des résultats et variables des fichiers 2D et 3D (section sorties
+    des réglages). Une valeur absente ou null laisse le .cas tel quel.
+
+    Avec TELEMAC-3D, GRAPHIC PRINTOUT PERIOD (en nombre de pas) vaut pour les deux fichiers.
+    """
+    sorties = sorties or {}
+    sortie = source
+    if sorties.get("periode_s") is not None:
+        dt_s = pas_de_temps(source)
+        n = round(float(sorties["periode_s"]) / dt_s)
+        if n < 1 or abs(n * dt_s - float(sorties["periode_s"])) > 1e-6 * dt_s:
+            raise ValueError(f"sorties.periode_s ({sorties['periode_s']} s) doit être un multiple "
+                             f"du pas de temps du .cas ({dt_s:g} s)")
+        sortie = remplacer_mot_cle(sortie, "GRAPHIC PRINTOUT PERIOD", str(n))
+    for dim in ("2d", "3d"):
+        v = sorties.get(f"variables_{dim}")
+        if v is not None:
+            v = ",".join(v) if isinstance(v, (list, tuple)) else str(v).replace(" ", "")
+            sortie = remplacer_mot_cle(sortie, f"VARIABLES FOR {dim.upper()} GRAPHIC PRINTOUTS", v)
+    return sortie
+
+
 def etiquette_cas(cas: str, campagne: str | None = None) -> str:
     """Identifiant d'un cas dans les noms de fichiers : <campagne>_<cas>, ou <cas> seul.
 
@@ -218,10 +258,12 @@ def nom_resultat(cas: str, campagne: str | None = None, dim: str = "2D") -> str:
 
 
 def ecrire_cas(source: str, ligne: pd.Series, fiche: dict, duree_h: float | None = None,
-               campagne: str | None = None) -> str:
+               campagne: str | None = None, sorties: dict | None = None) -> str:
     """Met à jour les coefficients de marée, les noms des fichiers de résultats
-    (gir2d_<campagne>_<cas>.slf, gir3d_...) et, si duree_h est donnée, la durée simulée."""
+    (gir2d_<campagne>_<cas>.slf, gir3d_...), si duree_h est donnée la durée simulée et,
+    si sorties est donné, la période et les variables écrites (voir ecrire_sorties)."""
     sortie = source if duree_h is None else ecrire_duree(source, duree_h)
+    sortie = ecrire_sorties(sortie, sorties)
     for p in fiche["maree"]:
         motif = re.compile(rf"^({re.escape(p['mot_cle'])}\s*[=:]\s*)\S+.*$", re.MULTILINE)
         sortie, nb = motif.subn(lambda m: m.group(1) + f"{float(ligne[p['nom']]):.4f}", sortie)
@@ -237,7 +279,8 @@ def ecrire_cas(source: str, ligne: pd.Series, fiche: dict, duree_h: float | None
 
 
 def ecrire_dossiers_cas(plan: pd.DataFrame, fiche: dict, modele: Path, dossier: Path,
-                        duree_h: float | None = None, campagne: str | None = None) -> None:
+                        duree_h: float | None = None, campagne: str | None = None,
+                        sorties: dict | None = None) -> None:
     cas_src = (modele / fiche["modele"]["fichier_cas"]).read_text(encoding="latin-1")
     f_src = (modele / fiche["modele"]["sous_programme_frottement"]).read_text(encoding="latin-1")
     zones = list(fiche["zones_fortran"])
@@ -248,7 +291,7 @@ def ecrire_dossiers_cas(plan: pd.DataFrame, fiche: dict, modele: Path, dossier: 
         (d / Path(fiche["modele"]["sous_programme_frottement"]).name).write_text(
             ecrire_fortran(f_src, ks), encoding="latin-1")
         (d / fiche["modele"]["fichier_cas"]).write_text(
-            ecrire_cas(cas_src, ligne, fiche, duree_h, campagne), encoding="latin-1")
+            ecrire_cas(cas_src, ligne, fiche, duree_h, campagne, sorties), encoding="latin-1")
 
 
 def commit_modele(modele: Path) -> str | None:
@@ -294,7 +337,8 @@ def main() -> None:
         vague = plan[plan["vague"] == args.vague]
         if vague.empty:
             ap.error(f"aucun cas de la vague {args.vague} dans {dossier / 'plan.csv'}")
-        ecrire_dossiers_cas(vague, fiche, args.modele, dossier / "cas", duree_h, campagne)
+        ecrire_dossiers_cas(vague, fiche, args.modele, dossier / "cas", duree_h, campagne,
+                            r["sorties"])
         print(f"{len(vague)} dossiers de cas (vague {args.vague}) écrits dans {dossier / 'cas'}")
         return
 
@@ -327,7 +371,8 @@ def main() -> None:
         yaml.safe_dump(meta, f, allow_unicode=True, sort_keys=False)
 
     if args.modele:
-        ecrire_dossiers_cas(plan, fiche, args.modele, dossier / "cas", duree_h, campagne)
+        ecrire_dossiers_cas(plan, fiche, args.modele, dossier / "cas", duree_h, campagne,
+                            r["sorties"])
         print(f"{n} dossiers de cas écrits dans {dossier / 'cas'}")
     print(f"Plan écrit dans {dossier / 'plan.csv'}")
 

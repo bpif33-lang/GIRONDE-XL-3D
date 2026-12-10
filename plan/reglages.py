@@ -25,6 +25,11 @@ DEFAUTS: dict = {
         "parametres_actifs": None,   # None ou [] : tous les paramètres de parametres.yaml
         "duree_simulee_h": None,     # None : le .cas garde sa durée d'origine
     },
+    "sorties": {                     # écrits dans le .cas de chaque cas ; None : valeur du .cas gardée
+        "periode_s": None,           # période d'écriture des résultats (s), multiple de TIME STEP
+        "variables_2d": None,        # VARIABLES FOR 2D GRAPHIC PRINTOUTS, ex. "S"
+        "variables_3d": None,        # VARIABLES FOR 3D GRAPHIC PRINTOUTS, ex. "Z"
+    },
     "plan_initial": {"n": 50, "graine": 1},
     "boucle_ego": {
         "taille_vague": 8,
@@ -114,6 +119,9 @@ def verifier(r: dict) -> None:
     duree = r["campagne"]["duree_simulee_h"]
     if duree is not None and float(duree) <= 0:
         raise ValueError("campagne.duree_simulee_h doit être positive (ou null)")
+    periode = r["sorties"]["periode_s"]
+    if periode is not None and float(periode) <= 0:
+        raise ValueError("sorties.periode_s doit être positive (ou null)")
     if int(arret["vagues_sans_baisse"]) < 1:
         raise ValueError("arret.vagues_sans_baisse doit valoir au moins 1")
 

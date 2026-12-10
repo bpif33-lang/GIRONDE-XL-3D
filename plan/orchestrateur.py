@@ -50,6 +50,7 @@ class Contexte:
     dossier: Path            # campagnes/<campagne>/
     fiche: dict
     duree_h: float | None
+    sorties: dict            # section sorties des réglages (période, variables)
     depot: Path              # copie locale du dépôt GitLab du modèle
     branche: str
     etude: str
@@ -67,7 +68,7 @@ class Contexte:
         if manquants:
             raise ValueError(f"réglages absents dans calage.yaml (section orchestrateur) : {manquants}")
         return cls(campagne=campagne, dossier=gp.RACINE / "campagnes" / campagne, fiche=fiche,
-                   duree_h=r["campagne"]["duree_simulee_h"],
+                   duree_h=r["campagne"]["duree_simulee_h"], sorties=r["sorties"],
                    depot=Path(o["depot_modele"]).expanduser(), branche=str(o["branche"]),
                    etude=str(o["etude_lisos"]), commande=str(o["commande_lisos"]),
                    telechargement=Path(o["dossier_telechargement"]).expanduser(),
@@ -217,7 +218,7 @@ def preparer(ctx: Contexte, k: int) -> list[str]:
     a_ecrire = vague[[not (ctx.dossier / "cas" / c).exists() for c in vague["cas"]]]
     if len(a_ecrire):
         gp.ecrire_dossiers_cas(a_ecrire, ctx.fiche, ctx.depot, ctx.dossier / "cas",
-                               ctx.duree_h, ctx.campagne)
+                               ctx.duree_h, ctx.campagne, ctx.sorties)
         print(f"{len(a_ecrire)} dossiers de cas écrits dans {ctx.dossier / 'cas'}")
     return vague["cas"].tolist()
 

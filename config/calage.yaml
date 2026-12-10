@@ -17,6 +17,15 @@ campagne:
                                # 37 h = 3 cycles de marée : le 1er sert de mise en régime, les erreurs portent sur les 2 suivants.
                                # null : le .cas garde sa durée d'origine.
 
+sorties:                       # écrits dans le .cas de chaque cas ; null : valeur du .cas gardée
+  periode_s: 60                # période d'écriture des résultats, en secondes (multiple de TIME STEP).
+                               # Avec TELEMAC-3D elle vaut pour les fichiers 2D et 3D.
+                               # 60 s : heure des pleines et basses mers à la minute (seuil CCTP : 10 min).
+  variables_2d: S              # surface libre seule : seule variable utile au calcul des erreurs
+                               # (environ 520 Mo par cas pour 37 h, contre 9 variables à l'origine).
+  variables_3d: Z              # minimum exigé par TELEMAC-3D ; le fichier 3D n'est pas téléchargé.
+                               # Pour une simulation de validation : remettre null partout.
+
 plan_initial:
   n: 50                        # nombre de cas tirés en hypercube latin (vague 0)
   graine: 1                    # graine aléatoire : même graine = même plan
