@@ -18,8 +18,10 @@ from dataclasses import dataclass
 from typing import Callable
 
 import numpy as np
+from scipy.stats import qmc
 
 PORTEE_MIN, PORTEE_MAX = 0.02, 20.0   # bornes des portées, paramètres dans [0, 1]
+N_DEPARTS = 20                        # départs de l'optimisation des portées (OpenTURNS)
 
 
 @dataclass
@@ -48,11 +50,19 @@ def _ajuster_openturns(U: np.ndarray, y: np.ndarray, portees_fixees=None,
         cov.setScale(list(portees_fixees))
         cov.setAmplitude([sigma_fixe])
     bornes = ot.Interval([PORTEE_MIN] * d, [PORTEE_MAX] * d)
+    # Vraisemblance multimodale : un seul départ (portées à 0,3) reste souvent bloqué près
+    # du point de départ. On lance l'optimiseur depuis plusieurs jeux de portées tirés en
+    # hypercube latin, sur une échelle logarithmique entre les bornes.
+    departs = np.exp(np.log(PORTEE_MIN) + qmc.LatinHypercube(d=d, seed=0).random(N_DEPARTS)
+                     * (np.log(PORTEE_MAX) - np.log(PORTEE_MIN)))
+    multi = ot.MultiStart(ot.TNC(), ot.Sample(departs))
 
     if hasattr(ot, "GaussianProcessFitter"):          # OpenTURNS >= 1.24
         fitter = ot.GaussianProcessFitter(X, Y, cov, base)
         fitter.setOptimizationBounds(bornes)
         fitter.setOptimizeParameters(optimiser)
+        if optimiser:
+            fitter.setOptimizationAlgorithm(multi)
         fitter.run()
         gpr = ot.GaussianProcessRegression(fitter.getResult())
         gpr.run()
@@ -65,6 +75,8 @@ def _ajuster_openturns(U: np.ndarray, y: np.ndarray, portees_fixees=None,
         algo = ot.KrigingAlgorithm(X, Y, cov, base)
         algo.setOptimizationBounds(bornes)
         algo.setOptimizeParameters(optimiser)
+        if optimiser:
+            algo.setOptimizationAlgorithm(multi)
         algo.run()
         res = algo.getResult()
 
