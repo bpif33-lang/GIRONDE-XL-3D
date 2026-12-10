@@ -31,39 +31,40 @@ zones_fortran:
   KF8: {ks_actuel: 1.0e-5, condition: "X > 426000 et Y > 6392000",               localisation_supposee: "Garonne amont de Bordeaux"}
   KF9: {ks_actuel: 7.3e-2, condition: "reste du domaine",                        localisation_supposee: "Garonne amont lointaine / reste"}
 
-# Regroupement en 5 paramètres (évaluation de départ du CCTP), retenu le 2026-12-10 :
-# 9 zones et 2 coefficients de marée donneraient 11 paramètres, soit ~100 à 110 simulations.
-# KF3 est rattachée à l'estuaire amont : sa rugosité (1e-4) est à 1 décade de KF4 (1e-5)
-# contre 1,3 décade de KF2 (2e-3). Le groupe agit par multiplicateur commun pour garder
-# l'écart actuel entre KF3 et KF4.
-# Bornes : ±1 décade autour de la valeur actuelle par défaut, À VALIDER.
+# Regroupement en 5 paramètres, aligné sur le tableau de l'article 5.1 du CCTP (2026-12-10) :
+# les groupes suivent la couverture par les marégraphes, pour que chacun soit contraint par
+# des mesures. 9 zones et 2 coefficients de marée donneraient 11 paramètres (~100 simulations).
+# Un groupe de plusieurs zones agit par multiplicateur commun : les écarts actuels entre
+# zones sont conservés (KF2/KF3 = 20). Les deux groupes de l'estuaire sont en multiplicateur,
+# comme dans le tableau des plages indicatives proposé au CCTP.
+# Bornes : plages indicatives du CCTP, À VALIDER.
 groupes_frottement:
   - nom: f_mer
-    zones: [KF1]
+    zones: [KF1]                      # marégraphes : Royan, Port-Bloc
     type: valeur            # log10(ks) appliqué à la zone
     echelle: log10
     reference: -3.0
     bornes: [-4.0, -2.0]
-  - nom: f_estuaire_aval
-    zones: [KF2]
-    type: valeur
-    echelle: log10
-    reference: -2.7
-    bornes: [-4.0, -1.7]
-  - nom: m_estuaire_amont
-    zones: [KF3, KF4]
-    type: multiplicateur    # garde le rapport actuel KF3/KF4 = 10
+  - nom: m_estuaire_aval
+    zones: [KF2, KF3]                 # marégraphes : Richard, Lamena, Pauillac
+    type: multiplicateur
     echelle: log10
     reference: 0.0          # facteur 1
     bornes: [-1.0, 1.0]     # facteur de 0,1 à 10
+  - nom: m_estuaire_amont
+    zones: [KF4]                      # marégraphes : Fort-Médoc, Le Marquis
+    type: multiplicateur
+    echelle: log10
+    reference: 0.0
+    bornes: [-1.0, 1.0]
   - nom: f_garonne_bordeaux
-    zones: [KF7]
+    zones: [KF7]                      # marégraphe : Bordeaux
     type: valeur
     echelle: log10
     reference: -5.0
     bornes: [-5.0, -3.0]    # resserré le 2026-12-10 : pas sous 1e-5 m (fond quasi lisse)
   - nom: m_dordogne_garonne_amont
-    zones: [KF5, KF6, KF8, KF9]
+    zones: [KF5, KF6, KF8, KF9]       # aucun marégraphe
     type: multiplicateur    # coefficient commun appliqué aux ks actuels de chaque zone
     echelle: log10
     reference: 0.0          # facteur 1
