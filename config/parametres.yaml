@@ -61,13 +61,13 @@ groupes_frottement:
     type: valeur
     echelle: log10
     reference: -5.0
-    bornes: [-6.0, -3.0]
+    bornes: [-5.0, -3.0]    # resserré le 2026-12-10 : pas sous 1e-5 m (fond quasi lisse)
   - nom: m_dordogne_garonne_amont
     zones: [KF5, KF6, KF8, KF9]
     type: multiplicateur    # coefficient commun appliqué aux ks actuels de chaque zone
     echelle: log10
     reference: 0.0          # facteur 1
-    bornes: [-1.0, 1.0]     # facteur de 0,1 à 10
+    bornes: [-1.0, 0.477]   # facteur de 0,1 à 3 (resserré le 2026-12-10 : KF6/KF9 <= 0,22 m)
 
 # ---------------------------------------------------------------------------
 # 2. Marée à la limite marine (mots-clés du fichier .cas, aucun Fortran à modifier)
