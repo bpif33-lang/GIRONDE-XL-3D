@@ -51,6 +51,7 @@ class Contexte:
     fiche: dict
     duree_h: float | None
     sorties: dict            # section sorties des réglages (période, variables)
+    episodes: list           # épisodes (vide : un seul, celui du .cas)
     depot: Path              # copie locale du dépôt GitLab du modèle
     branche: str
     etude: str
@@ -69,6 +70,7 @@ class Contexte:
             raise ValueError(f"réglages absents dans calage.yaml (section orchestrateur) : {manquants}")
         return cls(campagne=campagne, dossier=gp.RACINE / "campagnes" / campagne, fiche=fiche,
                    duree_h=r["campagne"]["duree_simulee_h"], sorties=r["sorties"],
+                   episodes=rg.episodes(r),
                    depot=Path(o["depot_modele"]).expanduser(), branche=str(o["branche"]),
                    etude=str(o["etude_lisos"]), commande=str(o["commande_lisos"]),
                    telechargement=Path(o["dossier_telechargement"]).expanduser(),
@@ -210,17 +212,22 @@ def bilan(j: pd.DataFrame) -> str:
 # Boucle
 # ---------------------------------------------------------------------------
 def preparer(ctx: Contexte, k: int) -> list[str]:
-    """Cas de la vague k ; écrit les dossiers de cas qui manquent (avant tout commit)."""
+    """Simulations de la vague k (jeu de paramètres × épisode) ; écrit les dossiers qui
+    manquent (avant tout commit)."""
     plan = pd.read_csv(ctx.dossier / "plan.csv")
     vague = plan[plan["vague"] == k]
     if vague.empty:
         raise RuntimeError(f"aucun cas de la vague {k} dans {ctx.dossier / 'plan.csv'}")
-    a_ecrire = vague[[not (ctx.dossier / "cas" / c).exists() for c in vague["cas"]]]
-    if len(a_ecrire):
-        gp.ecrire_dossiers_cas(a_ecrire, ctx.fiche, ctx.depot, ctx.dossier / "cas",
-                               ctx.duree_h, ctx.campagne, ctx.sorties)
-        print(f"{len(a_ecrire)} dossiers de cas écrits dans {ctx.dossier / 'cas'}")
-    return vague["cas"].tolist()
+    noms_ep = [e["nom"] for e in ctx.episodes] or [None]
+    sims = [gp.nom_simulation(c, e) for c in vague["cas"] for e in noms_ep]
+    manque = [c for c in vague["cas"]
+              if any(not (ctx.dossier / "cas" / gp.nom_simulation(c, e)).exists() for e in noms_ep)]
+    if manque:
+        ecrits = gp.ecrire_dossiers_cas(vague[vague["cas"].isin(manque)], ctx.fiche, ctx.depot,
+                                        ctx.dossier / "cas", ctx.duree_h, ctx.campagne,
+                                        ctx.sorties, ctx.episodes)
+        print(f"{len(ecrits)} dossiers de simulation écrits dans {ctx.dossier / 'cas'}")
+    return sims
 
 
 def orchestrer(ctx: Contexte, k: int, lancer: bool = True) -> pd.DataFrame:
@@ -240,7 +247,10 @@ def orchestrer(ctx: Contexte, k: int, lancer: bool = True) -> pd.DataFrame:
                            "changer le nom de la campagne")
 
     a_lancer = j.loc[j["lance_le"].isna(), "cas"].tolist()
-    print(f"Vague {k} de {ctx.campagne} : {len(cas)} cas, {len(a_lancer)} à lancer, "
+    if ctx.episodes:
+        print(f"Épisodes : {', '.join(e['nom'] for e in ctx.episodes)} "
+              f"(une simulation par jeu de paramètres et par épisode)")
+    print(f"Vague {k} de {ctx.campagne} : {len(cas)} simulations, {len(a_lancer)} à lancer, "
           f"{int(j['recu_le'].notna().sum())} déjà reçus.")
     print(f"  dépôt {ctx.depot} (branche {ctx.branche}), étude LISOS {ctx.etude}")
     print(f"  un lancement toutes les {ctx.t_lancement:g} s, scrutation toutes les {ctx.t_scrutation:g} s, "
@@ -302,7 +312,9 @@ def main() -> None:
     ctx = Contexte.depuis_reglages(r, gp.lire_fiche(args.fiche), campagne)
     if args.bilan:
         plan = pd.read_csv(ctx.dossier / "plan.csv")
-        print(bilan(lire_journal(ctx, args.vague, plan.loc[plan["vague"] == args.vague, "cas"].tolist())))
+        noms_ep = [e["nom"] for e in ctx.episodes] or [None]
+        sims = [gp.nom_simulation(c, e) for c in plan.loc[plan["vague"] == args.vague, "cas"] for e in noms_ep]
+        print(bilan(lire_journal(ctx, args.vague, sims)))
         return
     orchestrer(ctx, args.vague, lancer=args.oui)
 

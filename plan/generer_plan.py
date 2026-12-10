@@ -212,8 +212,11 @@ def pas_de_temps(source: str) -> float:
 
 
 def remplacer_mot_cle(source: str, mot_cle: str, valeur: str) -> str:
-    """Remplace la valeur d'un mot-clé du .cas écrit sur une seule ligne (commentaire compris)."""
-    motif = re.compile(rf"^({re.escape(mot_cle)}\s*[=:][ \t]*).*$", re.MULTILINE)
+    """Remplace la valeur d'un mot-clé du .cas (commentaire de fin de ligne compris).
+
+    La valeur peut être sur la même ligne que le mot-clé ou sur la ligne suivante.
+    """
+    motif = re.compile(rf"^({re.escape(mot_cle)}[ \t]*[=:]\s*)[^\n]*$", re.MULTILINE)
     sortie, nb = motif.subn(lambda m: m.group(1) + valeur, source)
     if nb != 1:
         raise ValueError(f"{mot_cle} : {nb} occurrences au lieu d'une dans le .cas")
@@ -255,6 +258,25 @@ def ecrire_sorties(source: str, sorties: dict | None) -> str:
     return sortie
 
 
+def nom_simulation(cas: str, episode: str | None = None) -> str:
+    """Identifiant d'une simulation : le cas (jeu de paramètres), suivi de l'épisode s'il y en a."""
+    return f"{cas}_{episode}" if episode else str(cas)
+
+
+def ecrire_mots_cles(source: str, mots_cles: dict | None) -> str:
+    """Valeurs propres à un épisode (dates, fichiers de forçage, état initial...).
+
+    Les valeurs sont écrites telles quelles : un nom de fichier garde ses apostrophes, ex.
+    "'debits_2026-03.liq'". Le mot-clé doit exister une fois dans le .cas.
+    """
+    sortie = source
+    for cle, valeur in (mots_cles or {}).items():
+        if isinstance(valeur, (list, tuple)):
+            valeur = ";".join(str(v) for v in valeur)
+        sortie = remplacer_mot_cle(sortie, cle, str(valeur))
+    return sortie
+
+
 def etiquette_cas(cas: str, campagne: str | None = None) -> str:
     """Identifiant d'un cas dans les noms de fichiers : <campagne>_<cas>, ou <cas> seul.
 
@@ -270,12 +292,14 @@ def nom_resultat(cas: str, campagne: str | None = None, dim: str = "2D") -> str:
 
 
 def ecrire_cas(source: str, ligne: pd.Series, fiche: dict, duree_h: float | None = None,
-               campagne: str | None = None, sorties: dict | None = None) -> str:
+               campagne: str | None = None, sorties: dict | None = None,
+               mots_cles: dict | None = None) -> str:
     """Met à jour les coefficients de marée, les noms des fichiers de résultats
     (gir2d_<campagne>_<cas>.slf, gir3d_...), si duree_h est donnée la durée simulée et,
     si sorties est donné, la période et les variables écrites (voir ecrire_sorties)."""
     sortie = source if duree_h is None else ecrire_duree(source, duree_h)
     sortie = ecrire_sorties(sortie, sorties)
+    sortie = ecrire_mots_cles(sortie, mots_cles)
     for p in fiche["maree"]:
         motif = re.compile(rf"^({re.escape(p['mot_cle'])}\s*[=:]\s*)\S+.*$", re.MULTILINE)
         sortie, nb = motif.subn(lambda m: m.group(1) + f"{float(ligne[p['nom']]):.4f}", sortie)
@@ -292,18 +316,28 @@ def ecrire_cas(source: str, ligne: pd.Series, fiche: dict, duree_h: float | None
 
 def ecrire_dossiers_cas(plan: pd.DataFrame, fiche: dict, modele: Path, dossier: Path,
                         duree_h: float | None = None, campagne: str | None = None,
-                        sorties: dict | None = None) -> None:
+                        sorties: dict | None = None, episodes: list[dict] | None = None) -> list[str]:
+    """Écrit un dossier par simulation (jeu de paramètres × épisode) ; renvoie leurs noms."""
     cas_src = (modele / fiche["modele"]["fichier_cas"]).read_text(encoding="latin-1")
     f_src = (modele / fiche["modele"]["sous_programme_frottement"]).read_text(encoding="latin-1")
     zones = list(fiche["zones_fortran"])
+    simulations = []
     for _, ligne in plan.iterrows():
-        d = dossier / ligne["cas"]
-        d.mkdir(parents=True, exist_ok=True)
         ks = {z: float(ligne[z]) for z in zones}
-        (d / Path(fiche["modele"]["sous_programme_frottement"]).name).write_text(
-            ecrire_fortran(f_src, ks), encoding="latin-1")
-        (d / fiche["modele"]["fichier_cas"]).write_text(
-            ecrire_cas(cas_src, ligne, fiche, duree_h, campagne, sorties), encoding="latin-1")
+        fortran = ecrire_fortran(f_src, ks)
+        for ep in episodes or [None]:
+            nom = nom_simulation(ligne["cas"], ep["nom"] if ep else None)
+            d = dossier / nom
+            d.mkdir(parents=True, exist_ok=True)
+            (d / Path(fiche["modele"]["sous_programme_frottement"]).name).write_text(fortran, encoding="latin-1")
+            duree = ep["duree_h"] if ep and ep["duree_h"] is not None else duree_h
+            l_sim = ligne.copy()
+            l_sim["cas"] = nom                       # nom des fichiers résultats propre à la simulation
+            (d / fiche["modele"]["fichier_cas"]).write_text(
+                ecrire_cas(cas_src, l_sim, fiche, duree, campagne, sorties, ep["mots_cles"] if ep else None),
+                encoding="latin-1")
+            simulations.append(nom)
+    return simulations
 
 
 def commit_modele(modele: Path) -> str | None:
@@ -350,8 +384,8 @@ def main() -> None:
         if vague.empty:
             ap.error(f"aucun cas de la vague {args.vague} dans {dossier / 'plan.csv'}")
         ecrire_dossiers_cas(vague, fiche, args.modele, dossier / "cas", duree_h, campagne,
-                            r["sorties"])
-        print(f"{len(vague)} dossiers de cas (vague {args.vague}) écrits dans {dossier / 'cas'}")
+                            r["sorties"], rg.episodes(r))
+        print(f"{len(vague)} jeux de paramètres (vague {args.vague}) écrits dans {dossier / 'cas'}")
         return
 
     if (dossier / "plan.csv").exists() and not args.ecraser:
@@ -383,9 +417,10 @@ def main() -> None:
         yaml.safe_dump(meta, f, allow_unicode=True, sort_keys=False)
 
     if args.modele:
-        ecrire_dossiers_cas(plan, fiche, args.modele, dossier / "cas", duree_h, campagne,
-                            r["sorties"])
-        print(f"{n} dossiers de cas écrits dans {dossier / 'cas'}")
+        sims = ecrire_dossiers_cas(plan, fiche, args.modele, dossier / "cas", duree_h, campagne,
+                            r["sorties"], rg.episodes(r))
+        print(f"{len(sims)} dossiers de simulation écrits dans {dossier / 'cas'} "
+              f"({n} jeux de paramètres × {max(1, len(rg.episodes(r)))} épisode(s))")
     print(f"Plan écrit dans {dossier / 'plan.csv'}")
 
 

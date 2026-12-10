@@ -35,5 +35,7 @@ qu'il apparaît (`lisos-download`) et fait le bilan des cas reçus et manquants.
 l'orchestrateur vérifie tout à blanc. Pour une vraie campagne, le plus pratique est `bash plan/lancer_campagne.sh --campagne <nom> --vague <k> --reglages <fichier> --oui` : l'orchestrateur tourne en arrière-plan, son journal s'affiche et l'affichage s'arrête tout seul à la fin (Ctrl+C l'arrête plus tôt sans arrêter le calcul). Tous les réglages sont dans `config/calage.yaml`. Avant une vraie campagne, le même notebook
 déroule seul la boucle sur une fonction fictive (`CAMPAGNE = None`).
 
+Pour couvrir plusieurs conditions (vives-eaux / mortes-eaux, étiage / crue), la section `episodes` de `config/calage.yaml` liste des épisodes : chaque jeu de paramètres est simulé sur chacun d'eux (simulation `v0_c001_<épisode>`, avec ses propres dates et fichiers de forçage écrits dans le .cas), et le critère J d'un jeu est la moyenne pondérée de ses J par épisode (colonne `episode` de erreurs.csv). La section `sorties` règle la période d'écriture des résultats, leur début et les variables écrites.
+
 Les résultats de simulation et les cas générés ne sont pas versionnés ; seuls le plan, la référence
 du modèle et les tableaux d'erreurs de chaque campagne le sont.

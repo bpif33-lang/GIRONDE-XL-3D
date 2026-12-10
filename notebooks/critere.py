@@ -11,6 +11,10 @@ Format attendu de erreurs.csv (format long, une ligne par cas, station et indica
 - station    : nom du marégraphe, tel qu'écrit dans config/critere.yaml ;
 - indicateur : code défini dans config/critere.yaml (indicateurs ou indicateurs_suivis) ;
 - valeur     : dans l'unité indiquée par critere.yaml (m, min, sans dimension pour Nash).
+
+Avec plusieurs épisodes (section episodes de calage.yaml), une colonne « episode » s'ajoute
+après « cas » : J est calculé par épisode, puis moyenné sur les épisodes avec leurs poids.
+Sans colonne episode (ou vide), un seul épisode.
 """
 from __future__ import annotations
 
@@ -49,8 +53,39 @@ def termes_normalises(erreurs: pd.DataFrame, crit: dict) -> pd.DataFrame:
     return df
 
 
-def critere_agrege(erreurs: pd.DataFrame, crit: dict) -> pd.Series:
-    """Critère J par cas (index = cas)."""
+def a_episodes(erreurs: pd.DataFrame) -> bool:
+    return "episode" in erreurs.columns and erreurs["episode"].notna().any()
+
+
+def critere_agrege(erreurs: pd.DataFrame, crit: dict,
+                   poids_episodes: dict[str, float] | None = None) -> pd.Series:
+    """Critère J par cas (index = cas), moyenné sur les épisodes s'il y en a.
+
+    poids_episodes : {nom d'épisode: poids} ; épisode absent du dictionnaire : poids 1.
+    """
+    if a_episodes(erreurs):
+        par_ep = critere_un_episode(erreurs.assign(cas=erreurs["cas"] + "\t" + erreurs["episode"]), crit)
+        cas_ep = par_ep.index.str.split("\t", n=1, expand=True)
+        df = pd.DataFrame({"cas": cas_ep.get_level_values(0), "episode": cas_ep.get_level_values(1),
+                           "J": par_ep.to_numpy()})
+        df["poids"] = df["episode"].map(lambda e: float((poids_episodes or {}).get(e, 1.0)))
+        return (df["J"] * df["poids"]).groupby(df["cas"]).sum() / df.groupby("cas")["poids"].sum()
+    return critere_un_episode(erreurs, crit)
+
+
+def critere_par_episode(erreurs: pd.DataFrame, crit: dict) -> pd.DataFrame:
+    """J par cas (lignes) et par épisode (colonnes), pour voir quel épisode pèse."""
+    if not a_episodes(erreurs):
+        return critere_un_episode(erreurs, crit).to_frame("J")
+    par_ep = critere_un_episode(erreurs.assign(cas=erreurs["cas"] + "\t" + erreurs["episode"]), crit)
+    idx = par_ep.index.str.split("\t", n=1, expand=True)
+    par_ep.index = pd.MultiIndex.from_arrays([idx.get_level_values(0), idx.get_level_values(1)],
+                                             names=["cas", "episode"])
+    return par_ep.unstack("episode")
+
+
+def critere_un_episode(erreurs: pd.DataFrame, crit: dict) -> pd.Series:
+    """Critère J par cas, pour un tableau d'erreurs d'un seul épisode."""
     df = termes_normalises(erreurs, crit)
     n_ind = len(crit["indicateurs"])
     par_station = df.groupby(["cas", "troncon", "station"]).apply(

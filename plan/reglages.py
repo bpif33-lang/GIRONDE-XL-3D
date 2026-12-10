@@ -12,6 +12,7 @@ passe pas inaperçue.
 from __future__ import annotations
 
 import copy
+import re
 from pathlib import Path
 
 import yaml
@@ -31,6 +32,9 @@ DEFAUTS: dict = {
         "variables_2d": None,        # VARIABLES FOR 2D GRAPHIC PRINTOUTS, ex. "S"
         "variables_3d": None,        # VARIABLES FOR 3D GRAPHIC PRINTOUTS, ex. "Z"
     },
+    # Épisodes simulés pour chaque jeu de paramètres (liste ; None ou [] : un seul épisode,
+    # celui du .cas). Chaque épisode : nom, debut, poids, duree_h, mots_cles (voir calage.yaml).
+    "episodes": None,
     "plan_initial": {"n": 50, "graine": 1},
     "boucle_ego": {
         "taille_vague": 8,
@@ -65,6 +69,8 @@ DEFAUTS: dict = {
         "delai_max_h": 24,
     },
 }
+
+CLES_EPISODE = {"nom", "debut", "poids", "duree_h", "mots_cles"}
 
 METHODES_VAGUE = ("krigeage_credule",)
 MOTEURS = ("openturns", "sklearn")
@@ -124,14 +130,58 @@ def verifier(r: dict) -> None:
     if periode is not None and float(periode) <= 0:
         raise ValueError("sorties.periode_s doit être positive (ou null)")
     debut = r["sorties"]["debut_sortie_h"]
+    episodes(r)                                  # contrôle de la liste des épisodes
     if debut is not None:
         if float(debut) < 0:
             raise ValueError("sorties.debut_sortie_h doit être positive ou nulle (ou null)")
-        if duree is not None and float(debut) >= float(duree):
+        if duree is not None and float(debut) >= float(duree) and not episodes(r):
             raise ValueError(f"sorties.debut_sortie_h ({debut} h) doit être inférieure à "
                              f"campagne.duree_simulee_h ({duree} h) : rien ne serait écrit")
+    for ep in episodes(r):
+        duree_ep = ep["duree_h"] if ep["duree_h"] is not None else duree
+        if debut is not None and duree_ep is not None and float(debut) >= float(duree_ep):
+            raise ValueError(f"épisode {ep['nom']} : sorties.debut_sortie_h ({debut} h) doit être "
+                             f"inférieure à sa durée ({duree_ep} h)")
     if int(arret["vagues_sans_baisse"]) < 1:
         raise ValueError("arret.vagues_sans_baisse doit valoir au moins 1")
+
+
+def episodes(r: dict) -> list[dict]:
+    """Épisodes de la campagne, complétés et contrôlés ([] : un seul épisode, celui du .cas).
+
+    Chaque élément : nom, debut (date-heure du début simulé, texte ISO, ex. 2026-03-30T00:00),
+    poids (défaut 1), duree_h (défaut : campagne.duree_simulee_h), mots_cles (défaut {}).
+    """
+    liste = r.get("episodes") or []
+    if not isinstance(liste, list):
+        raise TypeError("episodes doit être une liste (lignes commençant par « - »)")
+    sortie, noms = [], set()
+    for i, ep in enumerate(liste, 1):
+        if not isinstance(ep, dict):
+            raise TypeError(f"episodes, élément {i} : section attendue (nom, debut, ...)")
+        inconnues = set(ep) - CLES_EPISODE
+        if inconnues:
+            raise KeyError(f"episodes, élément {i} : clé(s) inconnue(s) {sorted(inconnues)} ; "
+                           f"possibles : {', '.join(sorted(CLES_EPISODE))}")
+        nom = str(ep.get("nom") or "")
+        if not re.fullmatch(r"[A-Za-z0-9-]+", nom):
+            raise ValueError(f"episodes, élément {i} : nom {nom!r} invalide (lettres, chiffres, tirets ; "
+                             "pas d'espace ni de « _ », il entre dans le nom des fichiers)")
+        if nom in noms:
+            raise ValueError(f"episodes : nom {nom!r} en double")
+        noms.add(nom)
+        poids = float(ep.get("poids", 1.0) if ep.get("poids") is not None else 1.0)
+        if poids <= 0:
+            raise ValueError(f"épisode {nom} : poids positif attendu")
+        duree = ep.get("duree_h")
+        if duree is not None and float(duree) <= 0:
+            raise ValueError(f"épisode {nom} : duree_h positive attendue")
+        mots = ep.get("mots_cles") or {}
+        if not isinstance(mots, dict):
+            raise TypeError(f"épisode {nom} : mots_cles doit être une section « MOT-CLÉ: valeur »")
+        sortie.append({"nom": nom, "debut": None if ep.get("debut") is None else str(ep["debut"]),
+                       "poids": poids, "duree_h": duree, "mots_cles": {str(k): v for k, v in mots.items()}})
+    return sortie
 
 
 def lire_reglages(chemin: Path | str | None = REGLAGES_DEFAUT) -> dict:
@@ -152,6 +202,12 @@ def resume(r: dict) -> str:
     """Réglages sous forme de lignes « section.clé : valeur », pour affichage."""
     lignes = []
     for section, valeurs in r.items():
+        if not isinstance(valeurs, dict):                 # episodes : une ligne par épisode
+            for ep in episodes(r) if section == "episodes" else []:
+                lignes.append(f"  {'episodes.' + ep['nom']:<32} début {ep['debut']}, poids {ep['poids']:g}, "
+                              f"durée {ep['duree_h'] if ep['duree_h'] is not None else '(campagne)'} h, "
+                              f"{len(ep['mots_cles'])} mot(s)-clé(s)")
+            continue
         for cle, v in valeurs.items():
             marque = "" if v == DEFAUTS[section][cle] else "   (≠ valeur par défaut)"
             lignes.append(f"  {section + '.' + cle:<32} {v}{marque}")

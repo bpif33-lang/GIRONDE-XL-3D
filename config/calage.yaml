@@ -17,6 +17,34 @@ campagne:
                                # 37 h = 3 cycles de marée : le 1er sert de mise en régime, les erreurs portent sur les 2 suivants.
                                # null : le .cas garde sa durée d'origine.
 
+# Épisodes : chaque jeu de paramètres est simulé sur chacun d'eux (une simulation, donc un commit
+# et un calcul LISOS, par jeu et par épisode ; LISOS les fait tourner en parallèle). Le critère J
+# d'un jeu est la moyenne de ses J par épisode, pondérée par « poids ». Choisir les épisodes pour
+# croiser coefficients de marée (vives-eaux, mortes-eaux) et débits (étiage, crue).
+#   nom       : lettres, chiffres, tirets (entre dans le nom des fichiers : v0_c001_VE-etiage)
+#   debut     : date-heure UTC du début simulé (sert à télécharger les observations SHOM)
+#   poids     : défaut 1
+#   duree_h   : défaut campagne.duree_simulee_h
+#   mots_cles : valeurs écrites dans le .cas pour cet épisode (date d'origine, fichiers de forçage,
+#               état initial...). Les fichiers cités doivent exister dans le dépôt GitLab du modèle.
+#               Un nom de fichier garde ses apostrophes : "'debits_2026-03.liq'".
+# Liste vide (ou section absente) : un seul épisode, celui du .cas tel quel.
+episodes: []
+# Exemple (dates et fichiers à définir) :
+# episodes:
+#   - nom: VE-etiage
+#     debut: 2026-09-08T00:00
+#     poids: 1
+#     mots_cles:
+#       ORIGINAL DATE OF TIME: 2026;9;8
+#       ORIGINAL HOUR OF TIME: 0;0;0
+#       LIQUID BOUNDARIES FILE: "'debits_2026-09.liq'"
+#   - nom: ME-crue
+#     debut: 2026-02-24T00:00
+#     mots_cles:
+#       ORIGINAL DATE OF TIME: 2026;2;24
+#       LIQUID BOUNDARIES FILE: "'debits_2026-02.liq'"
+
 sorties:                       # écrits dans le .cas de chaque cas ; null : valeur du .cas gardée
   periode_s: 60                # période d'écriture des résultats, en secondes (multiple de TIME STEP).
                                # Avec TELEMAC-3D elle vaut pour les fichiers 2D et 3D.

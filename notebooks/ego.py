@@ -52,12 +52,19 @@ class Campagne:
         return [p["nom"] for p in self.params]
 
 
-def cas_complets(erreurs: pd.DataFrame, crit: dict) -> set[str]:
-    """Cas qui ont une valeur pour chaque station et chaque indicateur du critère."""
+def cas_complets(erreurs: pd.DataFrame, crit: dict, episodes: list[str] | None = None) -> set[str]:
+    """Cas qui ont une valeur pour chaque station et chaque indicateur du critère,
+    et, s'il y a des épisodes, pour chacun des épisodes listés."""
     stations = [s for t in crit["troncons"].values() for s in t["stations"]]
     attendu = len(stations) * len(crit["indicateurs"])
     df = erreurs[erreurs["station"].isin(stations)
                  & erreurs["indicateur"].isin(crit["indicateurs"])].dropna(subset=["valeur"])
+    if episodes:
+        if "episode" not in df.columns:
+            return set()
+        df = df[df["episode"].isin(episodes)]
+        compte = df.drop_duplicates(["cas", "episode", "station", "indicateur"]).groupby("cas").size()
+        return set(compte[compte == attendu * len(episodes)].index)
     compte = df.drop_duplicates(["cas", "station", "indicateur"]).groupby("cas").size()
     return set(compte[compte == attendu].index)
 
@@ -84,7 +91,12 @@ def lire_campagne(dossier: Path, fiche: dict, crit: dict, r: dict) -> Campagne:
     if inconnus:
         print(f"ATTENTION : erreurs.csv contient des cas absents de plan.csv : {inconnus[:5]}")
 
-    complets = cas_complets(erreurs, crit)
+    eps = r.get("episodes") or []
+    noms_ep = [str(e["nom"]) for e in eps]
+    poids_ep = {str(e["nom"]): float(e.get("poids") or 1.0) for e in eps}
+    if noms_ep and "episode" in erreurs.columns:
+        erreurs = erreurs[erreurs["episode"].isin(noms_ep)]   # épisodes retirés des réglages : ignorés
+    complets = cas_complets(erreurs, crit, noms_ep)
     utiles = plan[plan["cas"].isin(complets)]
     sans = plan.loc[~plan["cas"].isin(complets), "cas"].tolist()
     if sans and r["echecs"]["traitement"] == "bloquer":
@@ -92,7 +104,8 @@ def lire_campagne(dossier: Path, fiche: dict, crit: dict, r: dict) -> Campagne:
                            "echecs.traitement = bloquer")
     if len(utiles) < 2:
         raise RuntimeError("moins de deux cas ont leurs erreurs : rien à kriger")
-    J = critere.critere_agrege(erreurs[erreurs["cas"].isin(complets)], crit).reindex(utiles["cas"])
+    J = critere.critere_agrege(erreurs[erreurs["cas"].isin(complets)], crit,
+                               poids_ep).reindex(utiles["cas"])
     U = gp.vers_unitaire(utiles[noms].to_numpy(), params)
     return Campagne(dossier, plan, erreurs, params, J, sans, U, np.log(J.to_numpy()))
 
