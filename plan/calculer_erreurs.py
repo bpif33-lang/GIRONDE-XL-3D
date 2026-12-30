@@ -13,6 +13,8 @@ Pour chaque simulation reçue (journaux de l'orchestrateur) qui n'est pas encore
        err_hauteur_pmbm (m), err_heure_pmbm (min), dephasage (min) : sur les pleines et basses
          mers appariées (simulé - observé ; dephasage > 0 : la simulation est en retard), chaque
          sommet étant ajusté par une parabole sur plus ou moins une heure ;
+       ecart_hauteur_pm, err_hauteur_pm, ecart_heure_pm, err_heure_pm, et de même _bm : les mêmes
+         écarts, pleines mers et basses mers à part (écart moyen signé, erreur quadratique) ;
   5. ajoute les lignes à erreurs.csv (cas, episode, station, indicateur, valeur) et écrit la
      comparaison détaillée dans resultats/<simulation>/comparaison.csv.
 Un indicateur incalculable (observations insuffisantes, pas de pleine mer dans la fenêtre...) est
@@ -40,7 +42,9 @@ import selafin
 RACINE = Path(__file__).resolve().parents[1]
 CRITERE_DEFAUT = RACINE / "config" / "critere.yaml"
 STATIONS_DEFAUT = RACINE / "config" / "stations.yaml"
-INDICATEURS = ["rmse_niveau", "biais_niveau", "nash", "err_hauteur_pmbm", "err_heure_pmbm", "dephasage"]
+INDICATEURS = ["rmse_niveau", "biais_niveau", "nash", "err_hauteur_pmbm", "err_heure_pmbm", "dephasage",
+               # pleines mers (pm) et basses mers (bm) à part, pour l'affichage : écart moyen avec son signe, et erreur
+               *[f"{q}_{g}_{m}" for g in ("hauteur", "heure") for m in ("pm", "bm") for q in ("ecart", "err")]]
 COMPARAISON_DEFAUT = {"variable": "FREE SURFACE", "couverture_min": 0.8, "ecart_obs_max_min": 15,
                       "lissage_obs_min": 20, "appariement_max_h": 3, "demi_fenetre_extremum_min": 60}
 
@@ -59,7 +63,7 @@ def simulations_recues(dossier: Path) -> pd.DataFrame:
 
 
 def decouper(simulation: str, episodes: list[str]) -> tuple[str, str | None]:
-    """v0_c001_VE-etiage -> (v0_c001, VE-etiage) ; sans épisodes : (v0_c001, None)."""
+    """lot1_c001_VE-etiage -> (lot1_c001, VE-etiage) ; sans épisodes : (lot1_c001, None)."""
     for e in sorted(episodes, key=len, reverse=True):
         if simulation.endswith("_" + e):
             return simulation[: -len(e) - 1], e
@@ -161,6 +165,12 @@ def indicateurs(t: pd.DatetimeIndex, zs: np.ndarray, obs: pd.Series, cmp: dict) 
             res["err_hauteur_pmbm"] = float(np.sqrt(np.mean(p["dz_m"] ** 2)))
             res["err_heure_pmbm"] = float(np.sqrt(np.mean(p["dt_min"] ** 2)))
             res["dephasage"] = float(np.mean(p["dt_min"]))
+            for type_, m in (("PM", "pm"), ("BM", "bm")):
+                q = p[p["type"] == type_]
+                for g, colonne in (("hauteur", "dz_m"), ("heure", "dt_min")):
+                    if len(q):
+                        res[f"ecart_{g}_{m}"] = float(np.mean(q[colonne]))
+                        res[f"err_{g}_{m}"] = float(np.sqrt(np.mean(q[colonne] ** 2)))
     return res, serie
 
 

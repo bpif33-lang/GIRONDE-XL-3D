@@ -29,13 +29,13 @@ changent que si le paramétrage lui-même change (par exemple de nouvelles zones
 4. évaluation des erreurs → 5. métamodèle et vagues EGO (retour en 3) → 6. validation par TELEMAC.
 
 Les étapes 3 à 5 se répètent par vagues avec `notebooks/boucle_ego.ipynb` : le notebook propose les cas
-d'une vague, puis `python plan/orchestrateur.py --vague <k> --oui` les lance sur LISOS (un commit par cas
-sur le dépôt GitLab du modèle, dont le webhook déclenche la simulation), récupère chaque résultat dès
+d'une vague, puis `python plan/orchestrateur.py --vague <k> --oui` les lance sur LISOS (un commit par cas,
+écrit directement dans le projet GitLab du modèle, sans copie locale ; son webhook déclenche la simulation), récupère chaque résultat dès
 qu'il apparaît (`lisos-download`) et fait le bilan des cas reçus et manquants. Sans `--oui`,
 l'orchestrateur vérifie tout à blanc. Pour une vraie campagne, le plus pratique est `bash plan/lancer_campagne.sh --campagne <nom> --vague <k> --reglages <fichier> --oui` : l'orchestrateur tourne en arrière-plan, son journal s'affiche et l'affichage s'arrête tout seul à la fin (Ctrl+C l'arrête plus tôt sans arrêter le calcul). Tous les réglages sont dans `config/calage.yaml`. Avant une vraie campagne, le même notebook
 déroule seul la boucle sur une fonction fictive (`CAMPAGNE = None`).
 
-Pour couvrir plusieurs conditions (vives-eaux / mortes-eaux, étiage / crue), la section `episodes` de `config/calage.yaml` liste des épisodes : chaque jeu de paramètres est simulé sur chacun d'eux (simulation `v0_c001_<épisode>`, avec ses propres dates et fichiers de forçage écrits dans le .cas), et le critère J d'un jeu est la moyenne pondérée de ses J par épisode (colonne `episode` de erreurs.csv). Après chaque vague, `python plan/calculer_erreurs.py` compare les niveaux simulés aux observations SHOM des 8 marégraphes (`config/stations.yaml`) et complète erreurs.csv. La section `sorties` règle la période d'écriture des résultats, leur début et les variables écrites.
+Pour couvrir plusieurs conditions (vives-eaux / mortes-eaux, étiage / crue), la section `episodes` de `config/calage.yaml` liste des épisodes : chaque jeu de paramètres est simulé sur chacun d'eux (simulation `lot1_c001_<épisode>`, avec ses propres dates et fichiers de forçage écrits dans le .cas), et le critère J d'un jeu est la moyenne pondérée de ses J par épisode (colonne `episode` de erreurs.csv). Après chaque vague, `python plan/calculer_erreurs.py` compare les niveaux simulés aux observations SHOM des 8 marégraphes (`config/stations.yaml`) et complète erreurs.csv. La section `sorties` règle la période d'écriture des résultats, leur début et les variables écrites.
 
 Les résultats de simulation et les cas générés ne sont pas versionnés ; seuls le plan, la référence
 du modèle et les tableaux d'erreurs de chaque campagne le sont.

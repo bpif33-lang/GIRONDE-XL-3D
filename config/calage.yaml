@@ -21,7 +21,7 @@ campagne:
 # et un calcul LISOS, par jeu et par épisode ; LISOS les fait tourner en parallèle). Le critère J
 # d'un jeu est la moyenne de ses J par épisode, pondérée par « poids ». Choisir les épisodes pour
 # croiser coefficients de marée (vives-eaux, mortes-eaux) et débits (étiage, crue).
-#   nom       : lettres, chiffres, tirets (entre dans le nom des fichiers : v0_c001_VE-etiage)
+#   nom       : lettres, chiffres, tirets (entre dans le nom des fichiers : lot1_c001_VE-etiage)
 #   debut     : date-heure UTC du début simulé (sert à télécharger les observations SHOM)
 #   poids     : défaut 1
 #   duree_h   : défaut campagne.duree_simulee_h
@@ -86,7 +86,9 @@ krigeage:
   n_departs: 20                # départs de l'optimisation des portées (OpenTURNS)
 
 orchestrateur:                 # lancement des simulations sur LISOS et récupération des résultats
-  depot_modele: null           # copie locale (git clone) du dépôt GitLab du modèle, ex. /home/jovyan/gironde-xl-gitlab
+  projet_gitlab: 90877388      # projet GitLab du modèle, où l'outil écrit directement : numéro ou adresse complète
+                               # (90877388 : fork « Gironde XL 3D 2027 » ; jamais celui des prévisions quotidiennes)
+  feuille_download_forcing: null   # feuille Jupyter où lire le jeton GitLab ; null : l'outil la cherche tout seul
   branche: main                # branche du dépôt GitLab surveillée par le webhook LISOS
   etude_lisos: null            # identifiant de l'étude LISOS du modèle (pas la clé API : lisos-login l'a déjà enregistrée)
   commande_lisos: lisos-download

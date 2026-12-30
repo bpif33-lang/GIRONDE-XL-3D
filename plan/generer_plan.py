@@ -107,12 +107,17 @@ def valeurs_kf(ligne: pd.Series, fiche: dict) -> dict[str, float]:
     return ks
 
 
+def nom_cas(vague: int, i: int) -> str:
+    """Nom de la i-ième combinaison d'un lot. La vague 0 est le lot 1 : lot1_c001, lot1_c002..."""
+    return f"lot{vague + 1}_c{i:03d}"
+
+
 def lignes_plan(x_actifs: np.ndarray, fiche: dict, actifs: list[str] | None,
-                vague: int) -> pd.DataFrame:
+                vague: int, noms: list[str] | None = None) -> pd.DataFrame:
     """Lignes de plan.csv pour des valeurs des paramètres actifs (une ligne par cas).
 
     Les paramètres inactifs prennent leur valeur de référence ; les 9 valeurs KF sont
-    calculées ; les cas sont nommés v<vague>_c001, v<vague>_c002...
+    calculées ; les cas sont nommés lot1_c001, lot1_c002... (voir nom_cas), ou selon noms.
     """
     params = liste_parametres(fiche)
     act = parametres_actifs(fiche, actifs)
@@ -123,7 +128,7 @@ def lignes_plan(x_actifs: np.ndarray, fiche: dict, actifs: list[str] | None,
     kf = pd.DataFrame([valeurs_kf(r, fiche) for _, r in plan.iterrows()])
     plan = pd.concat([plan, kf], axis=1)
     plan.insert(0, "vague", vague)
-    plan.insert(0, "cas", [f"v{vague}_c{i + 1:03d}" for i in range(len(plan))])
+    plan.insert(0, "cas", noms or [nom_cas(vague, i + 1) for i in range(len(plan))])
     return plan
 
 
@@ -282,7 +287,7 @@ def etiquette_cas(cas: str, campagne: str | None = None) -> str:
     """Identifiant d'un cas dans les noms de fichiers : <campagne>_<cas>, ou <cas> seul.
 
     Le nom de la campagne évite de confondre, dans l'étude LISOS qui garde tous les jobs,
-    le cas v0_c001 d'une campagne avec celui d'une autre.
+    le cas lot1_c001 d'une campagne avec celui d'une autre.
     """
     return f"{campagne}_{cas}" if campagne else str(cas)
 

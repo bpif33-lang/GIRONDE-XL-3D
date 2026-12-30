@@ -2,9 +2,9 @@
 """Orchestrateur : lance les simulations d'une vague sur LISOS et récupère leurs résultats.
 
 Pour chaque cas de la vague (lu dans campagnes/<campagne>/plan.csv) :
-  1. écrit ses fichiers (Fortran du frottement, .cas) dans la copie locale du dépôt GitLab
-     du modèle, fait le commit « calage <campagne> <cas> » et le pousse : le webhook lance
-     la simulation sur LISOS. Un cas toutes les intervalle_lancement_s secondes ;
+  1. écrit ses fichiers (Fortran du frottement, .cas) directement dans le projet GitLab du
+     modèle, en un commit « calage <campagne> <cas> » : le webhook lance la simulation sur
+     LISOS. Un cas toutes les intervalle_lancement_s secondes ;
   2. toutes les intervalle_scrutation_s secondes, liste les fichiers de l'étude LISOS
      (lisos-download <étude> --list). Le fichier résultat d'un cas, gir2d_<campagne>_<cas>.slf,
      n'apparaît qu'à la fin de son calcul : dès qu'il apparaît, il est téléchargé et rangé
@@ -38,6 +38,7 @@ import pandas as pd
 
 import generer_plan as gp
 import reglages as rg
+from gitlab_modele import DepotGitLab
 
 COLONNES_JOURNAL = ["cas", "fichier_attendu", "commit", "lance_le", "recu_le", "fichier"]
 
@@ -53,7 +54,7 @@ class Contexte:
     duree_h: float | None
     sorties: dict            # section sorties des réglages (période, variables)
     episodes: list           # épisodes (vide : un seul, celui du .cas)
-    depot: Path              # copie locale du dépôt GitLab du modèle
+    depot: DepotGitLab       # projet GitLab du modèle (lecture et écriture directes)
     branche: str
     etude: str
     commande: str            # lisos-download
@@ -66,13 +67,14 @@ class Contexte:
     @classmethod
     def depuis_reglages(cls, r: dict, fiche: dict, campagne: str) -> "Contexte":
         o = r["orchestrateur"]
-        manquants = [c for c in ("depot_modele", "etude_lisos") if not o[c]]
+        manquants = [c for c in ("projet_gitlab", "etude_lisos") if not o[c]]
         if manquants:
             raise ValueError(f"réglages absents dans calage.yaml (section orchestrateur) : {manquants}")
         return cls(campagne=campagne, dossier=gp.RACINE / "campagnes" / campagne, fiche=fiche,
                    duree_h=r["campagne"]["duree_simulee_h"], sorties=r["sorties"],
                    episodes=rg.episodes(r),
-                   depot=Path(o["depot_modele"]).expanduser(), branche=str(o["branche"]),
+                   depot=DepotGitLab(o["projet_gitlab"], o["branche"], o["feuille_download_forcing"]),
+                   branche=str(o["branche"]),
                    etude=str(o["etude_lisos"]), commande=str(o["commande_lisos"]),
                    telechargement=Path(o["dossier_telechargement"]).expanduser(),
                    dim=str(o["resultat_attendu"]).upper(),
@@ -80,97 +82,71 @@ class Contexte:
                    t_scrutation=float(o["intervalle_scrutation_s"]),
                    delai_max_s=float(o["delai_max_h"]) * 3600)
 
+    @property
+    def modele(self) -> Path:
+        """Fichiers du modèle lus dans GitLab, sur lesquels sont préparées les simulations."""
+        return self.dossier / "modele_lu_dans_gitlab"
+
 
 def horodatage() -> str:
     return dt.datetime.now().isoformat(timespec="seconds")
 
 
 # ---------------------------------------------------------------------------
-# Dépôt GitLab du modèle
+# Projet GitLab du modèle
 # ---------------------------------------------------------------------------
-def git(depot: Path, *args: str) -> str:
-    res = subprocess.run(["git", "-C", str(depot), *args], capture_output=True, text=True)
-    if res.returncode != 0:
-        raise RuntimeError(f"git {' '.join(args)} : {res.stderr.strip() or res.stdout.strip()}")
-    return res.stdout.strip()
-
-
 def verifier_depot(ctx: Contexte) -> None:
-    """Copie locale propre, sur la bonne branche, à jour avec GitLab."""
-    if not (ctx.depot / ".git").exists():
-        raise RuntimeError(f"{ctx.depot} n'est pas une copie git du dépôt du modèle")
-    branche = git(ctx.depot, "rev-parse", "--abbrev-ref", "HEAD")
-    if branche != ctx.branche:
-        raise RuntimeError(f"la copie locale est sur la branche {branche}, pas {ctx.branche}")
-    effacer_restes(ctx)
-    if git(ctx.depot, "status", "--porcelain", "--untracked-files=no"):
-        raise RuntimeError(f"{ctx.depot} contient des modifications non commitées : "
-                           "elles partiraient avec le premier cas")
-    git(ctx.depot, "pull", "--ff-only", "origin", ctx.branche)
-
-
-def effacer_restes(ctx: Contexte) -> None:
-    """Remet dans leur état les fichiers laissés par un envoi coupé avant son commit.
-
-    Un fichier modifié n'est touché que s'il est identique à celui d'un cas de la campagne :
-    une modification faite à la main n'est donc jamais effacée.
-    """
-    for nom in git(ctx.depot, "-c", "core.quotepath=off", "diff", "--name-only", "HEAD").splitlines():
-        fichier = ctx.depot / nom
-        if fichier.exists() and any(c.read_bytes() == fichier.read_bytes()
-                                    for c in ctx.dossier.glob(f"cas/*/{fichier.name}")):
-            git(ctx.depot, "checkout", "HEAD", "--", nom)
-            print(f"  {nom} : reste d'un envoi interrompu, remis en état")
-
-
-def chemins_modele(ctx: Contexte) -> dict[str, Path]:
-    """Fichiers du modèle que l'orchestrateur remplace, par nom de fichier."""
+    """Contrôle l'accès au projet GitLab, puis lit les fichiers du modèle dont les simulations ont besoin."""
+    ctx.depot.controler()
     m = ctx.fiche["modele"]
-    return {Path(m["sous_programme_frottement"]).name: ctx.depot / m["sous_programme_frottement"],
-            Path(m["fichier_cas"]).name: ctx.depot / m["fichier_cas"]}
+    cas = ctx.depot.lire(m["fichier_cas"])
+    noms = [m["fichier_cas"], m["sous_programme_frottement"], *gp.fichiers_forcage(cas.decode("latin-1"))]
+    origine = ctx.dossier / "modele_origine"
+    for i, nom in enumerate(noms):
+        contenu = cas if i == 0 else ctx.depot.lire(nom)
+        cibles = [ctx.modele / nom]
+        if i < 2 and not (origine / nom).exists():       # état avant le calage, gardé une fois pour toutes
+            cibles.append(origine / nom)
+        for cible in cibles:
+            cible.parent.mkdir(parents=True, exist_ok=True)
+            cible.write_bytes(contenu)
+
+
+def fichiers_cas(ctx: Contexte, cas: str) -> dict[str, bytes]:
+    """Fichiers d'une simulation, par chemin dans le projet GitLab : .cas, Fortran, forçages de la période."""
+    source, m = ctx.dossier / "cas" / cas, ctx.fiche["modele"]
+    sortie = {c: (source / Path(c).name).read_bytes() for c in (m["sous_programme_frottement"], m["fichier_cas"])}
+    for f in gp.fichiers_forcage(sortie[m["fichier_cas"]].decode("latin-1")):
+        if (source / f).exists():
+            sortie[f] = (source / f).read_bytes()
+    return sortie
 
 
 def commit_cas(ctx: Contexte, cas: str) -> str:
-    """Copie les fichiers du cas dans le dépôt, commit, push ; vérifie que GitLab a le commit."""
-    source, message = ctx.dossier / "cas" / cas, f"calage {ctx.campagne} {cas}"
-    cibles = chemins_modele(ctx)
-    for f in gp.fichiers_forcage((source / Path(ctx.fiche["modele"]["fichier_cas"]).name)
-                                 .read_text(encoding="latin-1")):
-        if (source / f).exists():                    # forçages propres à la période
-            cibles[f] = ctx.depot / f
-    for nom, cible in cibles.items():
-        shutil.copyfile(source / nom, cible)
-        git(ctx.depot, "add", str(cible.relative_to(ctx.depot)))
-    if subprocess.run(["git", "-C", str(ctx.depot), "diff", "--cached", "--quiet"]).returncode == 0:
-        # Rien à enregistrer : soit le commit de ce cas existe déjà (arrêt entre le commit et
-        # l'écriture du journal), et on le reprend ; soit le cas ne change rien au modèle.
-        if git(ctx.depot, "log", "-1", "--format=%s") != message:
-            raise RuntimeError(f"{cas} : aucun changement par rapport au dépôt, le commit ne lancerait rien")
-    else:
-        git(ctx.depot, "commit", "-m", message)
-    sha = git(ctx.depot, "rev-parse", "HEAD")
-    git(ctx.depot, "push", "origin", ctx.branche)
-    distant = git(ctx.depot, "ls-remote", "origin", f"refs/heads/{ctx.branche}").split()[:1]
-    if distant != [sha]:
-        raise RuntimeError(f"{cas} : le commit {sha[:8]} n'est pas sur GitLab après le push")
+    """Écrit les fichiers de la simulation dans GitLab, en un commit ; vérifie qu'il est arrivé."""
+    fichiers = fichiers_cas(ctx, cas)
+    if all(ctx.depot.lire(nom) == contenu for nom, contenu in fichiers.items()):
+        raise RuntimeError(f"{cas} : aucun changement par rapport au projet GitLab, l'envoi ne lancerait rien")
+    sha = ctx.depot.envoyer(f"calage {ctx.campagne} {cas}", fichiers)
+    if ctx.depot.lire(ctx.fiche["modele"]["fichier_cas"], sha) != fichiers[ctx.fiche["modele"]["fichier_cas"]]:
+        raise RuntimeError(f"{cas} : le fichier de cas lu dans GitLab n'est pas celui qui a été envoyé")
     return sha
 
 
-def commit_deja_fait(ctx: Contexte, cas: str) -> tuple[str, str] | None:
+def commit_deja_fait(ctx: Contexte, cas: str, historique: list[dict]) -> tuple[str, str] | None:
     """(commit, date) si ce cas a déjà été envoyé avec exactement les mêmes fichiers.
 
     Sert après une coupure survenue entre l'envoi d'un cas et son inscription dans le journal.
     """
     if not (ctx.dossier / "cas" / cas).exists():
         return None
-    for ligne in git(ctx.depot, "log", "-500", "--format=%H%x09%ct%x09%s", f"origin/{ctx.branche}").splitlines():
-        sha, date, sujet = ligne.split("\t", 2)
-        if sujet != f"calage {ctx.campagne} {cas}":
+    for c in historique:
+        if c["title"] != f"calage {ctx.campagne} {cas}":
             continue
-        pareil = all(subprocess.run(["git", "-C", str(ctx.depot), "show", f"{sha}:{p.relative_to(ctx.depot)}"],
-                                    capture_output=True).stdout == (ctx.dossier / "cas" / cas / nom).read_bytes()
-                     for nom, p in chemins_modele(ctx).items())
-        return (sha, dt.datetime.fromtimestamp(int(date)).isoformat(timespec="seconds")) if pareil else None
+        if any(ctx.depot.lire(nom, c["id"]) != contenu for nom, contenu in fichiers_cas(ctx, cas).items()):
+            return None
+        date = dt.datetime.fromisoformat(c["created_at"].replace("Z", "+00:00"))
+        return c["id"], date.astimezone().replace(tzinfo=None).isoformat(timespec="seconds")
     return None
 
 
@@ -257,18 +233,21 @@ def bilan(j: pd.DataFrame) -> str:
 # Boucle
 # ---------------------------------------------------------------------------
 def preparer(ctx: Contexte, k: int) -> list[str]:
-    """Simulations de la vague k (jeu de paramètres × épisode) ; écrit les dossiers qui
-    manquent (avant tout commit)."""
+    """Simulations de la vague k (jeu de paramètres × épisode) ; écrit les dossiers de celles
+    qui ne sont pas lancées (avant tout commit)."""
     plan = pd.read_csv(ctx.dossier / "plan.csv")
     vague = plan[plan["vague"] == k]
     if vague.empty:
         raise RuntimeError(f"aucun cas de la vague {k} dans {ctx.dossier / 'plan.csv'}")
     noms_ep = [e["nom"] for e in ctx.episodes] or [None]
     sims = [gp.nom_simulation(c, e) for c in vague["cas"] for e in noms_ep]
-    manque = [c for c in vague["cas"]
-              if any(not (ctx.dossier / "cas" / gp.nom_simulation(c, e)).exists() for e in noms_ep)]
-    if manque:
-        ecrits = gp.ecrire_dossiers_cas(vague[vague["cas"].isin(manque)], ctx.fiche, ctx.depot,
+    lances = set()
+    if chemin_journal(ctx, k).exists():
+        j = pd.read_csv(chemin_journal(ctx, k), dtype=str)
+        lances = set(j.loc[j["lance_le"].notna(), "cas"])
+    manque = [c for c in vague["cas"] if any(gp.nom_simulation(c, e) not in lances for e in noms_ep)]
+    if manque:                                       # pas encore lancées : fichiers refaits avec les réglages du moment
+        ecrits = gp.ecrire_dossiers_cas(vague[vague["cas"].isin(manque)], ctx.fiche, ctx.modele,
                                         ctx.dossier / "cas", ctx.duree_h, ctx.campagne,
                                         ctx.sorties, ctx.episodes)
         print(f"{len(ecrits)} dossiers de simulation écrits dans {ctx.dossier / 'cas'}")
@@ -282,8 +261,9 @@ def orchestrer(ctx: Contexte, k: int, lancer: bool = True) -> pd.DataFrame:
     j = lire_journal(ctx, k, cas)
     filtre = f"gir{ctx.dim.lower()}_{ctx.campagne}_"
 
+    historique = ctx.depot.commits() if j["lance_le"].isna().any() else []
     for i in j.index[j["lance_le"].isna()]:          # envoyés juste avant une coupure : on les reprend
-        fait = commit_deja_fait(ctx, j.at[i, "cas"])
+        fait = commit_deja_fait(ctx, j.at[i, "cas"], historique)
         if fait:
             j.loc[i, ["commit", "lance_le"]] = list(fait)
             print(f"  {j.at[i, 'cas']} : déjà envoyé avant une interruption, repris")
@@ -296,8 +276,9 @@ def orchestrer(ctx: Contexte, k: int, lancer: bool = True) -> pd.DataFrame:
     conflits = [c for c, f, l in zip(j["cas"], j["fichier_attendu"], j["lance_le"])
                 if pd.isna(l) and present(f, deja)]
     if conflits:
-        raise RuntimeError(f"des fichiers résultats portent déjà le nom de cas non lancés : {conflits} ; "
-                           "changer le nom de la campagne")
+        raise RuntimeError(f"LISOS contient déjà des résultats au nom de simulations pas encore lancées ({', '.join(conflits)}). "
+                           "L'outil récupérerait ces anciens résultats à la place des nouveaux : donnez un autre nom à la "
+                           "campagne, ou effacez ces résultats dans LISOS")
 
     a_lancer = j.loc[j["lance_le"].isna(), "cas"].tolist()
     if ctx.episodes:
@@ -305,7 +286,7 @@ def orchestrer(ctx: Contexte, k: int, lancer: bool = True) -> pd.DataFrame:
               f"(une simulation par jeu de paramètres et par épisode)")
     print(f"Vague {k} de {ctx.campagne} : {len(cas)} simulations, {len(a_lancer)} à lancer, "
           f"{int(j['recu_le'].notna().sum())} déjà reçus.")
-    print(f"  dépôt {ctx.depot} (branche {ctx.branche}), étude LISOS {ctx.etude}")
+    print(f"  projet GitLab {ctx.depot.adresse} (branche {ctx.branche}), étude LISOS {ctx.etude}")
     print(f"  un lancement toutes les {ctx.t_lancement:g} s, scrutation toutes les {ctx.t_scrutation:g} s, "
           f"délai maximal {ctx.delai_max_s / 3600:g} h")
     if not lancer:
@@ -341,7 +322,11 @@ def orchestrer(ctx: Contexte, k: int, lancer: bool = True) -> pd.DataFrame:
             attente = j["lance_le"].notna() & j["recu_le"].isna()
             for i in j.index[attente]:
                 if listes is not None and present(j.at[i, "fichier_attendu"], listes):
-                    chemin = telecharger(ctx, j.at[i, "fichier_attendu"], j.at[i, "cas"])
+                    try:
+                        chemin = telecharger(ctx, j.at[i, "fichier_attendu"], j.at[i, "cas"])
+                    except (RuntimeError, OSError) as e:     # nouvel essai au prochain passage
+                        print(f"{horodatage()}  {j.at[i, 'cas']} : résultat annoncé par LISOS mais pas récupéré ({e})")
+                        continue
                     j.loc[i, ["recu_le", "fichier"]] = [horodatage(), str(chemin.relative_to(ctx.dossier))]
                     ecrire_journal(ctx, k, j)
                     print(f"{horodatage()}  reçu   {j.at[i, 'cas']}  ({chemin.name})")

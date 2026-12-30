@@ -58,7 +58,8 @@ DEFAUTS: dict = {
     },
     "echecs": {"traitement": "ecarter"},
     "orchestrateur": {
-        "depot_modele": None,              # copie locale (git clone) du dépôt GitLab du modèle
+        "projet_gitlab": None,             # projet GitLab du modèle : numéro ou adresse complète
+        "feuille_download_forcing": None,  # feuille où lire le jeton GitLab (None : cherchée toute seule)
         "branche": "main",                 # branche surveillée par le webhook LISOS
         "etude_lisos": None,               # identifiant de l'étude LISOS du modèle
         "commande_lisos": "lisos-download",

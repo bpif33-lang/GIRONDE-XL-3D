@@ -3,8 +3,8 @@
 Format attendu de erreurs.csv (format long, une ligne par cas, station et indicateur) :
 
     cas,station,indicateur,valeur
-    v0_c001,Royan,rmse_niveau,0.084
-    v0_c001,Royan,err_heure_pmbm,7.5
+    lot1_c001,Royan,rmse_niveau,0.084
+    lot1_c001,Royan,err_heure_pmbm,7.5
     ...
 
 - cas        : identifiant du cas, identique à la colonne « cas » de plan.csv ;
