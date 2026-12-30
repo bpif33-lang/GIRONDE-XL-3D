@@ -13,7 +13,7 @@ validation par TELEMAC. Références : Zaoui et al. 2019 ; Goeury et al. 2020.
 |---|---|
 | `config/` | `parametres.yaml` (quoi caler : paramètres, bornes), `critere.yaml` (critère J), `calage.yaml` (réglages d'une campagne : plan initial, vagues EGO, arrêt, krigeage) |
 | `plan/` | Générateur de plan d'expériences (hypercube latin), écriture des cas TELEMAC, lecture des réglages, orchestrateur LISOS |
-| `notebooks/` | `prise_en_main.ipynb` (à lire en premier : présentation des outils sur un exemple fictif), `boucle_ego.ipynb` (vagues EGO) et leurs modules |
+| `notebooks/` | `prise_en_main.ipynb` : le notebook de travail, qui conduit un calage en sept étapes sans terminal (démonstration fictive par défaut). `boucle_ego.ipynb` : version détaillée des lots conseillés, pour les campagnes menées en commandes. `pilote.py` enchaîne les outils ; les autres `.py` sont leurs modules |
 | `campagnes/` | Une campagne par dossier : plan, référence du modèle, erreurs, métamodèle |
 
 ## Lien avec le modèle

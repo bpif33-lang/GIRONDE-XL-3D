@@ -28,6 +28,9 @@ campagne:
 #   mots_cles : valeurs écrites dans le .cas pour cet épisode (date d'origine, fichiers de forçage,
 #               état initial...). Les fichiers cités doivent exister dans le dépôt GitLab du modèle.
 #               Un nom de fichier garde ses apostrophes : "'debits_2026-03.liq'".
+#   forcages  : dossier contenant les fichiers de forçage de cet épisode, sous les noms cités par le .cas
+#               (forcage_FRLIQ_ST.dat, forcage_atmos_OM.dat). Ils sont envoyés avec chaque simulation.
+#               Défaut : les fichiers déjà présents dans le dépôt du modèle.
 # Liste vide (ou section absente) : un seul épisode, celui du .cas tel quel.
 episodes: []
 # Exemple (dates et fichiers à définir) :

@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import shutil
+import signal
 import subprocess
 import time
 from dataclasses import dataclass
@@ -101,10 +102,25 @@ def verifier_depot(ctx: Contexte) -> None:
     branche = git(ctx.depot, "rev-parse", "--abbrev-ref", "HEAD")
     if branche != ctx.branche:
         raise RuntimeError(f"la copie locale est sur la branche {branche}, pas {ctx.branche}")
+    effacer_restes(ctx)
     if git(ctx.depot, "status", "--porcelain", "--untracked-files=no"):
         raise RuntimeError(f"{ctx.depot} contient des modifications non commitées : "
                            "elles partiraient avec le premier cas")
     git(ctx.depot, "pull", "--ff-only", "origin", ctx.branche)
+
+
+def effacer_restes(ctx: Contexte) -> None:
+    """Remet dans leur état les fichiers laissés par un envoi coupé avant son commit.
+
+    Un fichier modifié n'est touché que s'il est identique à celui d'un cas de la campagne :
+    une modification faite à la main n'est donc jamais effacée.
+    """
+    for nom in git(ctx.depot, "-c", "core.quotepath=off", "diff", "--name-only", "HEAD").splitlines():
+        fichier = ctx.depot / nom
+        if fichier.exists() and any(c.read_bytes() == fichier.read_bytes()
+                                    for c in ctx.dossier.glob(f"cas/*/{fichier.name}")):
+            git(ctx.depot, "checkout", "HEAD", "--", nom)
+            print(f"  {nom} : reste d'un envoi interrompu, remis en état")
 
 
 def chemins_modele(ctx: Contexte) -> dict[str, Path]:
@@ -116,18 +132,46 @@ def chemins_modele(ctx: Contexte) -> dict[str, Path]:
 
 def commit_cas(ctx: Contexte, cas: str) -> str:
     """Copie les fichiers du cas dans le dépôt, commit, push ; vérifie que GitLab a le commit."""
-    for nom, cible in chemins_modele(ctx).items():
-        shutil.copyfile(ctx.dossier / "cas" / cas / nom, cible)
+    source, message = ctx.dossier / "cas" / cas, f"calage {ctx.campagne} {cas}"
+    cibles = chemins_modele(ctx)
+    for f in gp.fichiers_forcage((source / Path(ctx.fiche["modele"]["fichier_cas"]).name)
+                                 .read_text(encoding="latin-1")):
+        if (source / f).exists():                    # forçages propres à la période
+            cibles[f] = ctx.depot / f
+    for nom, cible in cibles.items():
+        shutil.copyfile(source / nom, cible)
         git(ctx.depot, "add", str(cible.relative_to(ctx.depot)))
     if subprocess.run(["git", "-C", str(ctx.depot), "diff", "--cached", "--quiet"]).returncode == 0:
-        raise RuntimeError(f"{cas} : aucun changement par rapport au dépôt, le commit ne lancerait rien")
-    git(ctx.depot, "commit", "-m", f"calage {ctx.campagne} {cas}")
+        # Rien à enregistrer : soit le commit de ce cas existe déjà (arrêt entre le commit et
+        # l'écriture du journal), et on le reprend ; soit le cas ne change rien au modèle.
+        if git(ctx.depot, "log", "-1", "--format=%s") != message:
+            raise RuntimeError(f"{cas} : aucun changement par rapport au dépôt, le commit ne lancerait rien")
+    else:
+        git(ctx.depot, "commit", "-m", message)
     sha = git(ctx.depot, "rev-parse", "HEAD")
     git(ctx.depot, "push", "origin", ctx.branche)
     distant = git(ctx.depot, "ls-remote", "origin", f"refs/heads/{ctx.branche}").split()[:1]
     if distant != [sha]:
         raise RuntimeError(f"{cas} : le commit {sha[:8]} n'est pas sur GitLab après le push")
     return sha
+
+
+def commit_deja_fait(ctx: Contexte, cas: str) -> tuple[str, str] | None:
+    """(commit, date) si ce cas a déjà été envoyé avec exactement les mêmes fichiers.
+
+    Sert après une coupure survenue entre l'envoi d'un cas et son inscription dans le journal.
+    """
+    if not (ctx.dossier / "cas" / cas).exists():
+        return None
+    for ligne in git(ctx.depot, "log", "-500", "--format=%H%x09%ct%x09%s", f"origin/{ctx.branche}").splitlines():
+        sha, date, sujet = ligne.split("\t", 2)
+        if sujet != f"calage {ctx.campagne} {cas}":
+            continue
+        pareil = all(subprocess.run(["git", "-C", str(ctx.depot), "show", f"{sha}:{p.relative_to(ctx.depot)}"],
+                                    capture_output=True).stdout == (ctx.dossier / "cas" / cas / nom).read_bytes()
+                     for nom, p in chemins_modele(ctx).items())
+        return (sha, dt.datetime.fromtimestamp(int(date)).isoformat(timespec="seconds")) if pareil else None
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -238,6 +282,14 @@ def orchestrer(ctx: Contexte, k: int, lancer: bool = True) -> pd.DataFrame:
     j = lire_journal(ctx, k, cas)
     filtre = f"gir{ctx.dim.lower()}_{ctx.campagne}_"
 
+    for i in j.index[j["lance_le"].isna()]:          # envoyés juste avant une coupure : on les reprend
+        fait = commit_deja_fait(ctx, j.at[i, "cas"])
+        if fait:
+            j.loc[i, ["commit", "lance_le"]] = list(fait)
+            print(f"  {j.at[i, 'cas']} : déjà envoyé avant une interruption, repris")
+            if lancer:
+                ecrire_journal(ctx, k, j)
+
     deja = lister_lisos(ctx, filtre)
     if deja is None:
         raise RuntimeError("LISOS ne répond pas : vérifier lisos-login et l'identifiant d'étude")
@@ -263,10 +315,18 @@ def orchestrer(ctx: Contexte, k: int, lancer: bool = True) -> pd.DataFrame:
         print("Relancer avec --oui pour lancer.")
         return j
 
-    dernier_lancement = (pd.to_datetime(j["lance_le"]).max().timestamp()
+    # Arrêt demandé (SIGTERM, Ctrl+C) : on termine l'envoi en cours, puis on s'arrête proprement.
+    arret = []
+    for s in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(s, lambda *_: arret.append(True))
+
+    dernier_lancement = (pd.to_datetime(j["lance_le"]).max().to_pydatetime().timestamp()   # heure locale
                          if j["lance_le"].notna().any() else -float("inf"))
     derniere_scrutation = -float("inf")
     while True:
+        if arret:
+            print(f"{horodatage()}  arrêt demandé : les simulations déjà lancées continuent sur LISOS")
+            break
         maintenant = time.time()
         if a_lancer and maintenant - dernier_lancement >= ctx.t_lancement:
             c = a_lancer.pop(0)

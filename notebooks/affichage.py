@@ -41,8 +41,8 @@ def tableau(titre: str, df: pd.DataFrame) -> HTML:
 
 
 def tableau_parametres(params: list[dict]) -> HTML:
-    """Tableau 1 : ce que règle chaque paramètre, sa valeur actuelle et ses bornes."""
-    return tableau(f"Tableau 1 – Les {len(params)} paramètres de calage", pd.DataFrame([{
+    """Ce que règle chaque paramètre, sa valeur actuelle et ses bornes."""
+    return tableau(f"Les {len(params)} paramètres de calage", pd.DataFrame([{
         "Paramètre": p["libelle"],
         "Nom dans les fichiers": p["nom"],
         "Unité": p["unite"],
@@ -55,33 +55,23 @@ def tableau_parametres(params: list[dict]) -> HTML:
 
 
 def tableau_zones_fixes(fiche: dict) -> HTML:
-    """Tableau 2 : zones de frottement qui ne sont pas calées."""
+    """Zones de frottement qui ne sont pas calées."""
     calees = {z for g in fiche["groupes_frottement"] for z in g["zones"]}
-    return tableau("Tableau 2 – Les zones de frottement qui ne sont pas calées", pd.DataFrame([{
+    return tableau("Les zones de frottement qui ne sont pas calées", pd.DataFrame([{
         "Zone": z.replace("KF", "Z"), "Secteur": v["secteur"],
         "Rugosité, inchangée (mm)": nombre(v["ks_actuel"] * 1000), "Pourquoi elle reste fixe": v["raison_fixe"],
     } for z, v in fiche["zones_fortran"].items() if z not in calees]))
 
 
-def tableau_couverture(plan: pd.DataFrame, params: list[dict]) -> HTML:
-    """Tableau 3 : valeurs extrêmes tirées par le plan, à côté des bornes autorisées."""
-    origine = "tirées par l'hypercube latin" if plan["vague"].max() == 0 else "essayées, toutes vagues comprises,"
-    return tableau(f"Tableau 3 – Valeurs {origine} sur les {len(plan)} simulations, "
-                   "comparées aux bornes", pd.DataFrame([{
-        "Paramètre": f'{p["libelle"]} ({p["unite"]})',
-        "Borne basse autorisée": valeur(p, p["bornes"][0]),
-        "Plus petite valeur tirée": valeur(p, plan[p["nom"]].min()),
-        "Plus grande valeur tirée": valeur(p, plan[p["nom"]].max()),
-        "Borne haute autorisée": valeur(p, p["bornes"][1]),
-    } for p in params]))
-
-
-def tableau_simulations(plan: pd.DataFrame, params: list[dict], n: int = 5) -> HTML:
-    """Tableau 4 : réglages des n premières simulations du plan."""
-    df = pd.DataFrame({"Simulation": plan["cas"].head(n)})
+def tableau_simulations(plan: pd.DataFrame, params: list[dict], titre: str, n: int = 30,
+                        libelles: list[str] | None = None) -> HTML:
+    """Réglages des simulations : une ligne par combinaison, en unités affichées."""
+    df = pd.DataFrame({"Combinaison": plan["cas"].head(n)})
+    if libelles:
+        df["Réglage"] = libelles[:len(df)]
     for p in params:
         df[f'{p["libelle"]} ({p["unite"]})'] = [valeur(p, x) for x in plan[p["nom"]].head(n)]
-    return tableau(f"Tableau 4 – Réglages des {len(df)} premières simulations, sur les {len(plan)} du plan", df)
+    return tableau(titre + (f" (les {n} premières sur {len(plan)})" if len(plan) > n else ""), df)
 
 
 NOMS_INDICATEURS = {
@@ -94,7 +84,7 @@ NOMS_TRONCONS = {"embouchure_pauillac": "Embouchure – Pauillac", "pauillac_bor
 
 
 def tableau_seuils(crit: dict) -> HTML:
-    """Tableau 5 : indicateurs du critère J et seuils visés par tronçon."""
+    """Indicateurs du critère J et seuils visés par tronçon."""
     lignes = []
     for code, ind in crit["indicateurs"].items():
         un_moins = ind.get("transformation") == "un_moins"
@@ -104,29 +94,42 @@ def tableau_seuils(crit: dict) -> HTML:
             ligne[f'{NOMS_TRONCONS.get(t, t)} ({", ".join(tr["stations"])})'] = (
                 f"au moins {nombre(s)}" if un_moins else f'au plus {nombre(s)} {ind["unite"]}')
         lignes.append(ligne)
-    return tableau("Tableau 5 – Les indicateurs du critère J et leurs seuils", pd.DataFrame(lignes))
+    return tableau("Les indicateurs du critère J et leurs seuils", pd.DataFrame(lignes))
 
 
-def tableau_erreurs(erreurs: pd.DataFrame, crit: dict, n: int = 4) -> HTML:
-    """Tableau 6 : premières lignes d'erreurs.csv, en clair."""
-    return tableau(f"Tableau 6 – Les {n} premières lignes d'erreurs.csv, sur {len(erreurs)}", pd.DataFrame([{
-        "Simulation": l.cas, "Marégraphe": l.station,
-        "Indicateur": NOMS_INDICATEURS.get(l.indicateur, l.indicateur), "Valeur": nombre(l.valeur),
-        "Unité": crit["indicateurs"].get(l.indicateur, {}).get("unite", "").replace("-", "sans unité"),
-    } for l in erreurs.head(n).itertuples()]))
+def tableau_maregraphes(erreurs: pd.DataFrame, crit: dict, titre: str) -> HTML:
+    """Une ligne par marégraphe : chaque indicateur, avec son seuil quand il est dépassé."""
+    v = erreurs.pivot_table(index="station", columns="indicateur", values="valeur", dropna=False)
+    lignes = []
+    for t, tr in crit["troncons"].items():
+        for s in tr["stations"]:
+            ligne = {"Marégraphe": s}
+            for code, ind in crit["indicateurs"].items():
+                x = v.at[s, code] if s in v.index and code in v.columns else np.nan
+                un_moins = ind.get("transformation") == "un_moins"
+                seuil = 1 - ind["seuil"][t] if un_moins else ind["seuil"][t]
+                unite = "" if ind["unite"] == "-" else " " + ind["unite"]
+                if np.isnan(x):
+                    ligne[NOMS_INDICATEURS.get(code, code)] = "pas de mesure"
+                else:
+                    bon = x >= seuil if un_moins else x <= seuil
+                    ligne[NOMS_INDICATEURS.get(code, code)] = f"{nombre(x)}{unite} " + (
+                        "✓" if bon else f"✗ (seuil {nombre(seuil)})")
+            if "biais_niveau" in v.columns and s in v.index and not np.isnan(v.at[s, "biais_niveau"]):
+                ligne["Niveau simulé, en moyenne"] = (f'{nombre(abs(v.at[s, "biais_niveau"]))} m '
+                                                      + ("trop haut" if v.at[s, "biais_niveau"] > 0 else "trop bas"))
+            if "dephasage" in v.columns and s in v.index and not np.isnan(v.at[s, "dephasage"]):
+                ligne["Marée simulée, en moyenne"] = (f'{nombre(abs(v.at[s, "dephasage"]))} min '
+                                                      + ("de retard" if v.at[s, "dephasage"] > 0 else "d'avance"))
+            lignes.append(ligne)
+    return tableau(titre, pd.DataFrame(lignes).fillna(""))
 
 
 def tableau_portees(portees, params: list[dict], portee_max: float) -> HTML:
-    """Tableau 7 : paramètres classés du plus influent au moins influent."""
+    """Paramètres classés du plus influent au moins influent."""
     ordre = np.argsort(portees)
-    return tableau("Tableau 7 – Les paramètres, du plus influent au moins influent", pd.DataFrame([{
+    return tableau("Les paramètres, du plus influent au moins influent", pd.DataFrame([{
         "Rang": r, "Paramètre": params[i]["libelle"], "Portée": nombre(portees[i]),
         "Lecture": "presque sans effet sur J" if portees[i] >= 0.99 * portee_max else "agit sur J",
     } for r, i in enumerate(ordre, 1)]))
 
-
-def tableau_jeux(jeux: dict, params: list[dict]) -> HTML:
-    """Tableau 8 : jeux de paramètres côte à côte ({titre de colonne : valeurs internes})."""
-    return tableau("Tableau 8 – Le réglage actuel et les réglages issus de l'analyse", pd.DataFrame([{
-        "Paramètre": f'{p["libelle"]} ({p["unite"]})', **{t: valeur(p, x[k]) for t, x in jeux.items()},
-    } for k, p in enumerate(params)]))

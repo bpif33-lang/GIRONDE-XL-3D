@@ -15,3 +15,8 @@ campagnes/essai_fictif/
 
 # Téléchargements (Hub'Eau, data.shom) et sorties de choisir_episodes.py
 donnees/
+
+# Démonstration du notebook de prise en main (résultats fictifs)
+campagnes/demonstration*/
+campagnes/*/lancement_lot_*.log
+campagnes/*/lancement.pid

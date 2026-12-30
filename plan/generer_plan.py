@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -336,8 +337,21 @@ def ecrire_dossiers_cas(plan: pd.DataFrame, fiche: dict, modele: Path, dossier: 
             (d / fiche["modele"]["fichier_cas"]).write_text(
                 ecrire_cas(cas_src, l_sim, fiche, duree, campagne, sorties, ep["mots_cles"] if ep else None),
                 encoding="latin-1")
+            if ep and ep.get("forcages"):            # forçages propres à la période, envoyés avec le cas
+                for f in fichiers_forcage(cas_src):
+                    shutil.copyfile(Path(ep["forcages"]).expanduser() / f, d / f)
             simulations.append(nom)
     return simulations
+
+
+def fichiers_forcage(source_cas: str) -> list[str]:
+    """Noms des fichiers de forçage cités par le .cas : frontières liquides et atmosphère."""
+    noms = []
+    for cle in ("LIQUID BOUNDARIES FILE", "ASCII ATMOSPHERIC DATA FILE"):
+        m = re.search(rf"^{cle}\s*[=:]\s*'([^']+)'", source_cas, re.MULTILINE)
+        if m:
+            noms.append(m.group(1).strip())
+    return noms
 
 
 def commit_modele(modele: Path) -> str | None:

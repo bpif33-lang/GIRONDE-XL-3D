@@ -70,7 +70,7 @@ DEFAUTS: dict = {
     },
 }
 
-CLES_EPISODE = {"nom", "debut", "poids", "duree_h", "mots_cles"}
+CLES_EPISODE = {"nom", "debut", "poids", "duree_h", "mots_cles", "forcages"}
 
 METHODES_VAGUE = ("krigeage_credule",)
 MOTEURS = ("openturns", "sklearn")
@@ -150,7 +150,8 @@ def episodes(r: dict) -> list[dict]:
     """Épisodes de la campagne, complétés et contrôlés ([] : un seul épisode, celui du .cas).
 
     Chaque élément : nom, debut (date-heure du début simulé, texte ISO, ex. 2026-03-30T00:00),
-    poids (défaut 1), duree_h (défaut : campagne.duree_simulee_h), mots_cles (défaut {}).
+    poids (défaut 1), duree_h (défaut : campagne.duree_simulee_h), mots_cles (défaut {}),
+    forcages (dossier des fichiers de forçage de la période ; défaut : ceux du dépôt du modèle).
     """
     liste = r.get("episodes") or []
     if not isinstance(liste, list):
@@ -180,7 +181,8 @@ def episodes(r: dict) -> list[dict]:
         if not isinstance(mots, dict):
             raise TypeError(f"épisode {nom} : mots_cles doit être une section « MOT-CLÉ: valeur »")
         sortie.append({"nom": nom, "debut": None if ep.get("debut") is None else str(ep["debut"]),
-                       "poids": poids, "duree_h": duree, "mots_cles": {str(k): v for k, v in mots.items()}})
+                       "poids": poids, "duree_h": duree, "mots_cles": {str(k): v for k, v in mots.items()},
+                       "forcages": None if ep.get("forcages") is None else str(ep["forcages"])})
     return sortie
 
 
