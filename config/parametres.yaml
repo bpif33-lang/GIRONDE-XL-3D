@@ -1,10 +1,12 @@
 # Fiche des paramètres de calage – Gironde XL
-# Statut : PROJET, à valider par le GPMB (bornes et regroupement marqués « à valider »).
+# Statut : 6 paramètres (décision du GPMB du 2026-12-29). Restent à valider : les bornes de Z2, Z3 et des 2 coefficients de marée.
 
 modele:
-  depot: https://github.com/bpif33-lang/GIRONDE-XL-3D
+  depot: à renseigner          # adresse du fork GitLab « Gironde XL 3D 2027 »
+  projet_gitlab: 90877388      # identifiant (project_id) de ce fork
   branche: main
-  commit: 7a6c67b86fd5bb84b966467787862f52ccc05a40   # état lu pour établir cette fiche (2026-11-30)
+  commit: à renseigner         # état du fork utilisé pour le calage
+  commit_lecture_zones: 7a6c67b86fd5bb84b966467787862f52ccc05a40   # copie GitHub (2026-11-30) où les 9 zones ont été lues
   fichier_cas: t3d_hydro_R45_waqtel2-gaia_T6_26012023.dat
   sous_programme_frottement: user_fortranR45/strche_EGIS_3.f
 
@@ -21,65 +23,94 @@ modele:
 # Localisation déduite des coordonnées seules : HYPOTHÈSE à vérifier sur le maillage.
 
 zones_fortran:
-  KF1: {ks_actuel: 1.0e-3, condition: "Y-X >= 6098000 ou X < 387000",           localisation_supposee: "mer / plateau"}
+  KF1: {ks_actuel: 1.0e-3, condition: "Y-X >= 6098000 ou X < 387000",           localisation_supposee: "mer / plateau", secteur: "Mer et embouchure", raison_fixe: "les deux paramètres de marée règlent déjà le niveau et l'amplitude à la limite marine"}
   KF2: {ks_actuel: 2.0e-3, condition: "Y > 6475000 et X > 380000",               localisation_supposee: "estuaire aval (embouchure)"}
   KF3: {ks_actuel: 1.0e-4, condition: "Y > 6455000 et X > 380000",               localisation_supposee: "estuaire central"}
   KF4: {ks_actuel: 1.0e-5, condition: "Y > 6438000 et X > 380000",               localisation_supposee: "estuaire amont (jusqu'au Bec d'Ambès)"}
   KF5: {ks_actuel: 1.0e-5, condition: "421600 <= X < 450000 et Y >= 6419710",    localisation_supposee: "Dordogne aval"}
-  KF6: {ks_actuel: 7.3e-2, condition: "X >= 450000 et 6414000 < Y < 6426000",    localisation_supposee: "Dordogne amont"}
+  KF6: {ks_actuel: 7.3e-2, condition: "X >= 450000 et 6414000 < Y < 6426000",    localisation_supposee: "Dordogne amont", secteur: "Amont fluvial (Dordogne)", raison_fixe: "aucun marégraphe pour la caler"}
   KF7: {ks_actuel: 1.0e-5, condition: "417927 <= X < 426000 et Y < 6441600",     localisation_supposee: "Garonne, Bec d'Ambès – Bordeaux"}
   KF8: {ks_actuel: 1.0e-5, condition: "X > 426000 et Y > 6392000",               localisation_supposee: "Garonne amont de Bordeaux"}
-  KF9: {ks_actuel: 7.3e-2, condition: "reste du domaine",                        localisation_supposee: "Garonne amont lointaine / reste"}
+  KF9: {ks_actuel: 7.3e-2, condition: "reste du domaine",                        localisation_supposee: "Garonne amont lointaine / reste", secteur: "Amont fluvial (Garonne) et reste du domaine", raison_fixe: "aucun marégraphe pour la caler"}
 
-# Regroupement en 5 paramètres, aligné sur le tableau de l'article 5.1 du CCTP (2026-12-10) :
-# les groupes suivent la couverture par les marégraphes, pour que chacun soit contraint par
-# des mesures. 9 zones et 2 coefficients de marée donneraient 11 paramètres (~100 simulations).
-# Un groupe de plusieurs zones agit par multiplicateur commun : les écarts actuels entre
-# zones sont conservés (KF2/KF3 = 20). Les deux groupes de l'estuaire sont en multiplicateur,
-# comme dans le tableau des plages indicatives proposé au CCTP.
-# Bornes : plages indicatives du CCTP, À VALIDER.
+# Paramètres de frottement : 4 groupes, décision du GPMB du 2026-12-29 (annexe B du CCP).
+# Avec les 2 coefficients de marée (section 2), cela fait 6 paramètres.
+#   - Z2 et Z3 sont séparées : leurs rugosités actuelles sont dans un rapport de 20 ;
+#   - Z5, Z7 et Z8 sont calées ensemble : elles ont la même rugosité actuelle ;
+#   - Z1, Z6 et Z9 restent fixes, à leur ks_actuel : Z1 parce que les coefficients de marée règlent
+#     déjà la limite marine, Z6 et Z9 faute de marégraphe.
+# Zi (annexe B) = KFi (Fortran). Chaque groupe contient au moins un marégraphe.
+# libelle, abrege, unite, maregraphes et origine_bornes servent à l'affichage dans les notebooks ;
+# les calculs utilisent nom, zones, type, reference et bornes.
+# Valeurs et bornes en log10(ks en m) : -5 = 0,01 mm ; -4 = 0,1 mm ; -3 = 1 mm ; -2 = 10 mm.
+# Bornes de Z4 et Z5-Z7-Z8 : annexe B du CCP. Bornes de Z2 et Z3 : proposées le 2026-12-30, absentes de l'annexe B, à y reporter.
 groupes_frottement:
-  - nom: f_mer
-    zones: [KF1]                      # marégraphes : Royan, Port-Bloc
-    type: valeur            # log10(ks) appliqué à la zone
+  - nom: rugosite_z2
+    libelle: "Rugosité de la Gironde aval (Z2)"
+    abrege: "Rugosité Z2"
+    unite: mm
+    maregraphes: [Richard, Lamena]
+    origine_bornes: "10 fois moins à 10 fois plus que la valeur actuelle ; proposition à valider"
+    zones: [KF2]                      # Gironde aval ; marégraphes : Richard, Lamena
+    type: valeur                      # log10(ks) appliqué à la zone
     echelle: log10
-    reference: -3.0
-    bornes: [-4.0, -2.0]
-  - nom: m_estuaire_aval
-    zones: [KF2, KF3]                 # marégraphes : Richard, Lamena, Pauillac
-    type: multiplicateur
-    echelle: log10
-    reference: 0.0          # facteur 1
-    bornes: [-1.0, 1.0]     # facteur de 0,1 à 10
-  - nom: m_estuaire_amont
-    zones: [KF4]                      # marégraphes : Fort-Médoc, Le Marquis
-    type: multiplicateur
-    echelle: log10
-    reference: 0.0
-    bornes: [-1.0, 1.0]
-  - nom: f_garonne_bordeaux
-    zones: [KF7]                      # marégraphe : Bordeaux
+    reference: -2.69897               # 2 mm
+    bornes: [-3.69897, -1.69897]      # 0,2 à 20 mm
+  - nom: rugosite_z3
+    libelle: "Rugosité de la Gironde moyenne (Z3)"
+    abrege: "Rugosité Z3"
+    unite: mm
+    maregraphes: [Pauillac]
+    origine_bornes: "10 fois moins à 10 fois plus que la valeur actuelle ; proposition à valider"
+    zones: [KF3]                      # Gironde moyenne ; marégraphe : Pauillac
     type: valeur
     echelle: log10
-    reference: -5.0
-    bornes: [-5.0, -3.0]    # resserré le 2026-12-10 : pas sous 1e-5 m (fond quasi lisse)
-  - nom: m_dordogne_garonne_amont
-    zones: [KF5, KF6, KF8, KF9]       # aucun marégraphe
-    type: multiplicateur    # coefficient commun appliqué aux ks actuels de chaque zone
+    reference: -4.0                   # 0,1 mm
+    bornes: [-5.0, -3.0]              # 0,01 à 1 mm
+  - nom: rugosite_z4
+    libelle: "Rugosité de la Gironde amont (Z4)"
+    abrege: "Rugosité Z4"
+    unite: mm
+    maregraphes: [Fort-Médoc, Le Marquis]
+    origine_bornes: "annexe B du CCP ; le fond actuel est déjà presque lisse, on ne descend pas plus bas"
+    zones: [KF4]                      # Gironde amont ; marégraphes : Fort-Médoc, Le Marquis
+    type: valeur
     echelle: log10
-    reference: 0.0          # facteur 1
-    bornes: [-1.0, 0.477]   # facteur de 0,1 à 3 (resserré le 2026-12-10 : KF6/KF9 <= 0,22 m)
+    reference: -5.0                   # 0,01 mm (fond presque lisse) = borne basse
+    bornes: [-5.0, -3.0]              # 0,01 à 1 mm
+  - nom: rugosite_z5_z7_z8
+    libelle: "Rugosité de la Dordogne aval et de la Garonne (Z5, Z7, Z8)"
+    abrege: "Rugosité\nZ5-Z7-Z8"
+    unite: mm
+    maregraphes: [Bordeaux]
+    origine_bornes: "annexe B du CCP ; le fond actuel est déjà presque lisse, on ne descend pas plus bas"
+    zones: [KF5, KF7, KF8]            # Dordogne aval et Garonne ; marégraphe : Bordeaux (Z7)
+    type: valeur
+    echelle: log10
+    reference: -5.0                   # 0,01 mm (fond presque lisse) = borne basse
+    bornes: [-5.0, -3.0]              # 0,01 à 1 mm
 
 # ---------------------------------------------------------------------------
 # 2. Marée à la limite marine (mots-clés du fichier .cas, aucun Fortran à modifier)
 # ---------------------------------------------------------------------------
+# Rôle dans le modèle (bord_tide_misc_EGIS.f) : à la limite marine,
+#   niveau de la mer = maree_amplitude x marée calculée + maree_niveau_moyen + effet de la pression.
+# maree_niveau_moyen est donc une hauteur en mètres, maree_amplitude un facteur sans unité.
 maree:
-  - nom: c_niveau_moyen
+  - nom: maree_niveau_moyen
+    libelle: "Niveau moyen de la mer à la limite marine"
+    abrege: "Niveau\nmoyen"
+    unite: m
+    origine_bornes: "proposition à valider"
     mot_cle: COEFFICIENT TO CALIBRATE SEA LEVEL
     echelle: lineaire
     reference: 0.35         # ancienne valeur en commentaire dans le .cas : 0.469
     bornes: [0.20, 0.50]    # À VALIDER
-  - nom: c_marnage
+  - nom: maree_amplitude
+    libelle: "Amplitude de la marée à la limite marine"
+    abrege: "Amplitude\nmarée"
+    unite: "facteur"
+    origine_bornes: "proposition à valider"
     mot_cle: COEFFICIENT TO CALIBRATE TIDAL RANGE
     echelle: lineaire
     reference: 0.95         # ancienne valeur en commentaire dans le .cas : 0.90

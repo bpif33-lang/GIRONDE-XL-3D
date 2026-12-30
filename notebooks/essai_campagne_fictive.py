@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Essai du krigeage sur une campagne fictive, sans TELEMAC.
 
-Une fonction analytique remplace TELEMAC : son optimum est connu, et deux paramètres
-sur sept n'ont presque aucun effet. On vérifie que le krigeage :
+Une fonction analytique remplace TELEMAC : son optimum est connu, et un paramètre
+sur six n'a presque aucun effet. On vérifie que le krigeage :
   - prédit bien (Q² de validation croisée proche de 1) ;
   - donne une incertitude fiable (environ 5 % des résidus normalisés au-delà de 2) ;
   - repère les paramètres sans effet (grandes portées).
@@ -34,8 +34,9 @@ import reglages as rg  # noqa: E402
 
 DOSSIER_ESSAI = RACINE / "campagnes" / "essai_fictif"
 
-OPTIMUM_FICTIF = np.array([0.60, 0.35, 0.50, 0.70, 0.40, 0.55, 0.45])
-POIDS_FICTIFS = np.array([4.0, 6.0, 3.0, 5.0, 0.05, 8.0, 0.05])  # 5e et 7e : quasi sans effet
+# Dans l'ordre de la fiche : Z2, Z3, Z4, Z5-Z7-Z8, niveau moyen, marnage
+OPTIMUM_FICTIF = np.array([0.35, 0.60, 0.50, 0.70, 0.55, 0.45])
+POIDS_FICTIFS = np.array([6.0, 4.0, 3.0, 5.0, 8.0, 0.05])  # 6e : quasi sans effet
 
 
 def critere_fictif(U: np.ndarray, bruit: float, rng) -> np.ndarray:
@@ -44,7 +45,7 @@ def critere_fictif(U: np.ndarray, bruit: float, rng) -> np.ndarray:
 
 
 def unitaire_complet(plan: pd.DataFrame, fiche: dict) -> np.ndarray:
-    """Les 7 paramètres du plan dans [0, 1] (la fonction fictive en a besoin de tous)."""
+    """Les 6 paramètres du plan dans [0, 1] (la fonction fictive en a besoin de tous)."""
     params = gp.liste_parametres(fiche)
     return gp.vers_unitaire(plan[[p["nom"] for p in params]].to_numpy(), params)
 
