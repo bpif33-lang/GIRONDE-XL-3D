@@ -20,3 +20,6 @@ donnees/
 campagnes/demonstration*/
 campagnes/*/lancement_lot_*.log
 campagnes/*/lancement.pid
+
+# Simulations déposées à la main pour la feuille de réception
+a_analyser/
