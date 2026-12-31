@@ -12,6 +12,7 @@ sont en log10 de mètres. Ce module ne sert qu'à les montrer dans des unités l
 """
 from __future__ import annotations
 
+import re
 import os
 from html import escape
 from pathlib import Path
@@ -238,15 +239,15 @@ def tableau_maregraphes(erreurs: pd.DataFrame, crit: dict, titre: str, genre: st
     return tableau(titre, pd.DataFrame(lignes), genre, dessus=SOURCE_SHOM, dessous=notes_maregraphes(crit))
 
 
-def tableau_avant_apres(actuel: pd.DataFrame, retenu: pd.DataFrame, J_actuel: pd.Series, J_retenu: pd.Series, crit: dict,
+def tableau_avant_apres(origine: pd.DataFrame, retenu: pd.DataFrame, J_origine: pd.Series, J_retenu: pd.Series, crit: dict,
                         genre: str = "resultats") -> HTML:
-    """Réglage actuel et réglage retenu côte à côte : où le calage améliore, où il dégrade."""
-    a, b = valeurs_maregraphes(actuel), valeurs_maregraphes(retenu)
+    """Réglage d'origine EGIS et réglage retenu côte à côte : où le calage améliore, où il dégrade."""
+    a, b = valeurs_maregraphes(origine), valeurs_maregraphes(retenu)
     x = lambda v, s, c: float(v.at[s, c]) if s in v.index and c in v.columns else np.nan
     lignes = []
     for tr in crit["troncons"].values():
         for s in tr["stations"]:
-            ja, jb = J_actuel.get(s, np.nan), J_retenu.get(s, np.nan)
+            ja, jb = J_origine.get(s, np.nan), J_retenu.get(s, np.nan)
             avis = "" if np.isnan(ja + jb) else "le calage améliore" if jb < 0.95 * ja else (
                 "le calage dégrade" if jb > 1.05 * ja else "à peu près pareil")
             lignes.append({
@@ -258,18 +259,26 @@ def tableau_avant_apres(actuel: pd.DataFrame, retenu: pd.DataFrame, J_actuel: pd
                 "Erreur sur l'heure des pleines et basses mers":
                     f"{x(a, s, 'err_heure_pmbm'):.0f} → {x(b, s, 'err_heure_pmbm'):.0f} min"})
     return tableau("Où le calage améliore le modèle, où il le dégrade", pd.DataFrame(lignes), genre,
-                   dessus="Dans chaque case : réglage actuel → réglage retenu.",
+                   dessus="Dans chaque case : réglage d'origine EGIS → réglage retenu.",
                    dessous=["« À peu près pareil » : la note du marégraphe change de moins de 5 %."])
 
 
-def tableau_portees(portees, params: list[dict], portee_max: float) -> HTML:
-    """Paramètres classés du plus influent au moins influent, d'après le métamodèle."""
-    ordre = np.argsort(portees)
-    lecture = lambda l: ("presque sans effet sur J" if l >= 0.5 * portee_max else "agit fortement" if l < 1 else
-                         "agit" if l < 5 else "agit peu")
+def nom_en_clair(cas: str) -> str:
+    """lot1_c007 -> lot 1, n° 7"""
+    m = re.fullmatch(r"lot(\d+)_c(\d+)", str(cas))
+    return f"lot {int(m[1])}, n° {int(m[2])}" if m else str(cas)
+
+
+def tableau_effets(plages: list[tuple[float, float]], params: list[dict], cas: str) -> HTML:
+    """Paramètres classés par leur effet : note J devinée la plus basse et la plus haute, d'une borne à l'autre."""
+    ordre = sorted(range(len(params)), key=lambda i: plages[i][0] / plages[i][1])
+    lecture = lambda r: ("agit fortement" if r >= 2 else "agit" if r >= 1.3 else "agit peu" if r >= 1.1 else "presque sans effet")
     return tableau("Les paramètres, du plus influent au moins influent", pd.DataFrame([{
-        "Rang": r, "Paramètre": params[i]["libelle"], "Portée": nombre(portees[i]), "Lecture": lecture(portees[i]),
+        "Rang": r, "Paramètre": params[i]["libelle"], "Note J devinée la plus basse": nombre(plages[i][0]),
+        "Note J devinée la plus haute": nombre(plages[i][1]), "Lecture": lecture(plages[i][1] / plages[i][0]),
     } for r, i in enumerate(ordre, 1)]), "metamodele", dessous=[
-        "La portée mesure de combien il faut déplacer le paramètre, entre ses bornes ramenées de 0 à 1, pour que la note J change "
-        "nettement. Plus elle est petite, plus le paramètre agit.",
-        f"Une portée de {portee_max:g} est le maximum : le paramètre n'a presque aucun effet."])
+        f"Chaque ligne : ce paramètre va d'une borne à l'autre, les autres gardent leur valeur dans la meilleure simulation ({nom_en_clair(cas)}). "
+        "Le tableau donne la note la plus basse et la plus haute de sa courbe.",
+        "Grand écart entre les deux notes : le paramètre compte. Notes presque égales : il ne change presque rien.",
+        "Lecture : agit fortement si la note haute vaut au moins 2 fois la basse ; agit, au moins 1,3 fois ; agit peu, au moins 1,1 fois.",
+        "Ces notes sont devinées par le métamodèle, pas obtenues par des simulations."])

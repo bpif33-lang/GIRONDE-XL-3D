@@ -96,22 +96,27 @@ def progression(J: pd.Series, vagues: pd.Series, detail: pd.DataFrame, noms_tron
     return _cadre(fig, BLEU)
 
 
+def balayage(km, params: list[dict], u_ref: np.ndarray) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    """Par paramètre : ses valeurs d'une borne à l'autre, et log(J) deviné (moyenne, écart type), les autres restant à u_ref."""
+    u, sortie = np.linspace(0, 1, 101), []
+    for i, p in enumerate(params):
+        U = np.tile(u_ref, (len(u), 1))
+        U[:, i] = u
+        sortie.append((af.en_clair(p, p["bornes"][0] + u * (p["bornes"][1] - p["bornes"][0])), *km.predire(U)))
+    return sortie
+
+
 def courbes_metamodele(km, params: list[dict], u_ref: np.ndarray, cas_ref: str) -> plt.Figure:
     """Une courbe par paramètre : note J devinée quand il varie seul, les autres restant à la meilleure valeur connue."""
     d = len(params)
     colonnes = min(3, d)
     fig, axes = plt.subplots(int(np.ceil(d / colonnes)), colonnes, figsize=(12, 3.3 * np.ceil(d / colonnes)),
                              squeeze=False, sharey=True)
-    u = np.linspace(0, 1, 101)
-    for i, (ax, p) in enumerate(zip(axes.flat, params)):
-        U = np.tile(u_ref, (len(u), 1))
-        U[:, i] = u
-        m, s = km.predire(U)
-        x = af.en_clair(p, p["bornes"][0] + u * (p["bornes"][1] - p["bornes"][0]))
+    for i, (ax, p, (x, m, s)) in enumerate(zip(axes.flat, params, balayage(km, params, u_ref))):
         ax.fill_between(x, np.exp(m - 2 * s), np.exp(m + 2 * s), color=ORANGE, alpha=0.18, lw=0, label="marge d'erreur")
         ax.plot(x, np.exp(m), color=ORANGE, lw=2, label="note J devinée")
         ax.axvline(float(af.en_clair(p, p["bornes"][0] + u_ref[i] * (p["bornes"][1] - p["bornes"][0]))), color=BLEU, ls="--",
-                   lw=1.3, label=f"valeur dans {cas_ref}")
+                   lw=1.3, label=f"meilleure simulation : {cas_ref}")
         if p["echelle"] == "log10":
             ax.set_xscale("log")
             t = [v for v in (0.01, 0.1, 1, 10) if x[0] * 0.99 <= v <= x[-1] * 1.01]
@@ -131,11 +136,11 @@ def courbes_metamodele(km, params: list[dict], u_ref: np.ndarray, cas_ref: str) 
         ax.yaxis.set_major_formatter(lambda v, _: _virgule(v))
         ax.yaxis.set_minor_locator(plt.NullLocator())
     for ax in axes[:, 0]:
-        ax.set_ylabel("note J (plus bas = mieux)", fontsize=9)
+        ax.set_ylabel("note J devinée (plus bas = mieux)", fontsize=9)
     for ax in list(axes.flat)[d:]:
         ax.axis("off")
     axes[0, 0].legend(fontsize=8)
-    fig.suptitle("MÉTAMODÈLE – Note J devinée quand un seul paramètre varie", color=ORANGE, fontweight="bold")
+    fig.suptitle("MÉTAMODÈLE – Note J devinée quand un seul paramètre varie (pas un résultat de simulation)", color=ORANGE, fontweight="bold")
     fig.tight_layout()
     return _cadre(fig, ORANGE)
 
@@ -158,7 +163,7 @@ def fiabilite(J: pd.Series, cv: dict) -> plt.Figure:
         t = [v for v in (0.1, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2, 3, 5, 7, 10, 15, 20, 30, 50, 100, 200) if lim[0] <= v <= lim[1]]
         axe.set_ticks(t, [_virgule(v) for v in t])
         axe.set_minor_locator(plt.NullLocator())
-    ax.text(0.02, 0.98, "Étiquettes : 1-4 = lot1_c004\nPointillés : prédiction parfaite", transform=ax.transAxes, va="top", fontsize=9)
+    ax.text(0.02, 0.98, "Étiquettes : 1-4 = lot 1, n° 4\nPointillés : prédiction parfaite", transform=ax.transAxes, va="top", fontsize=9)
     ax.set_title("MÉTAMODÈLE – Est-il fiable ?", color=ORANGE, fontweight="bold")
     fig.tight_layout()
     return _cadre(fig, ORANGE)

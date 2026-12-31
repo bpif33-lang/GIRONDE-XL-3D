@@ -4,13 +4,13 @@ Ce module ne calcule rien de nouveau : il enchaîne les outils existants (genere
 orchestrateur, calculer_erreurs, critere, metamodele, ego) et présente leurs résultats en clair.
 
     c = pilote.Calage("calage1", periodes, projet_gitlab=..., etude_lisos=...)   # 1. régler
-    c.tirer_lot(20, lot=1)              # 2. préparer un lot (ou c.saisir_lot([...]))
+    c.preparer_lot("tirage", lot=1, n=20)   # 2. préparer un lot (tirage, resserrer, conseils ou saisir)
     c.verifier_lancement()              # 3. vérifier à blanc...
     c.lancer("LANCER LE LOT 1")         #    ... puis lancer, avec confirmation écrite
     c.suivre()                          # 4. où en sont les simulations
     c.comparer()                        # 5. écarts aux marégraphes
     c.analyser_simulations(); c.montrer_metamodele(); c.montrer_fiabilite()
-    c.lot_suivant("resserrer", n=20)    # 6. décider du lot suivant
+    # 6. décider : nouveau lot (retour à 2, avec lot=2, 3...) ou arrêt du calage
     c.confirmer("lot2_c004", periode)   # 7. vérifier sur une autre période
 
 Tout est rangé dans campagnes/<nom>/ : reglages.yaml et parametres.yaml (copies figées des
@@ -59,7 +59,7 @@ import reglages as rg  # noqa: E402
 
 # Numéros des cellules de la feuille, cités dans les messages.
 CELLULES = {"regler": "1.1", "preparer": "2.1", "verifier": "3.1", "lancer": "3.2", "suivre": "4.1", "comparer": "5.2",
-            "detailler": "5.3", "decider": "6.4"}
+            "detailler": "5.3"}
 CELLULES_CONFIRMATION = {**CELLULES, "preparer": "7.1", "verifier": "7.1", "lancer": "7.2", "suivre": "7.3", "comparer": "7.4"}
 AUCUNE = "aucune simulation n'est lancée par cette cellule."
 
@@ -296,7 +296,12 @@ class Calage:
             raise Arret(f"l'outil est encore en train d'envoyer ou d'attendre les simulations du lot {self._en_cours()[1] + 1} : "
                         f"suivez-les avec la cellule {self.cel['suivre']}")
         if plan is None:
+            if lot is not None and lot != 1:
+                raise Arret(f"cette campagne n'a encore aucun lot : commencez par LOT = 1, et non {lot}")
             return 0, None
+        if lot is not None and lot - 1 > k and not self._lance(k):
+            raise Arret(f"le lot {k + 1} est préparé mais pas encore lancé : lancez-le (cellule {self.cel['lancer']}), ou écrivez "
+                        f"LOT = {k + 1} pour le refaire")
         if self._lance(k):
             faits = self._erreurs()
             if faits is None or not faits["cas"].isin(plan.loc[plan["vague"] == k, "cas"]).any():
@@ -371,14 +376,43 @@ class Calage:
         """Unité affichée (mm pour les rugosités) -> valeur interne (log10 de mètres)."""
         return float(np.log10(v / 1000.0)) if p["echelle"] == "log10" else float(v)
 
+    def _montrer_lot_lance(self, lot: int) -> None:
+        self.montrer_lot(lot)
+        dernier = int(self._exiger_plan()["vague"].max()) + 1
+        display(af.message(f"Le lot {lot} est déjà lancé : il n'est pas modifié, l'outil vous le montre seulement.", AUCUNE,
+                           f"pour voir où il en est, exécutez la cellule {self.cel['suivre']}. Pour préparer un nouveau lot, écrivez "
+                           f"LOT = {dernier + 1 if self._lance(dernier - 1) else dernier} dans cette cellule et relancez-la."))
+
+    def preparer_lot(self, methode: str, lot: int, n: int = 20, bornes: dict | None = None,
+                     combinaisons: list | None = None) -> None:
+        """Prépare un lot, quel que soit son numéro, avec la méthode choisie à l'étape 2. Ne lance rien."""
+        if methode not in ("tirage", "resserrer", "conseils", "saisir"):
+            raise Arret(f"METHODE = {methode!r} : écrivez \"tirage\", \"resserrer\", \"conseils\" ou \"saisir\"")
+        if isinstance(lot, bool) or not isinstance(lot, int) or lot < 1:
+            raise Arret(f"LOT = {lot!r} : écrivez un numéro, 1 pour le premier lot, puis 2, 3…")
+        if self._vague_a_preparer(lot) is None:
+            self._montrer_lot_lance(lot)
+            return
+        if combinaisons and methode != "saisir":
+            raise Arret("SAISIE est remplie, mais METHODE n'est pas \"saisir\" : écrivez METHODE = \"saisir\", ou remettez SAISIE = None")
+        if bornes and methode in ("conseils", "saisir"):
+            raise Arret(f"BORNES ne sert pas avec METHODE = \"{methode}\" : remettez BORNES = None, ou choisissez \"resserrer\"")
+        if lot == 1 and methode in ("resserrer", "conseils"):
+            raise Arret(f"METHODE = \"{methode}\" s'appuie sur des simulations déjà faites. Pour le lot 1, écrivez \"tirage\" ou \"saisir\"")
+        if methode == "tirage":
+            self.tirer_lot(n, bornes=bornes, lot=lot)
+        elif methode == "resserrer":
+            self.tirer_lot(n, bornes=bornes or self.bornes_conseillees(), lot=lot)
+        elif methode == "conseils":
+            self.lot_conseille(n)
+        else:
+            self.saisir_lot(combinaisons or [], lot=lot)
+
     def tirer_lot(self, n: int = 20, bornes: dict | None = None, lot: int | None = None, graine: int | None = None):
         """Tire n combinaisons par hypercube latin, entre les bornes de la campagne ou des bornes resserrées."""
         cible = self._vague_a_preparer(lot)
         if cible is None:
-            self.montrer_lot(lot)
-            display(af.message(f"Le lot {lot} est déjà lancé : il n'est pas modifié, l'outil vous le montre seulement.", AUCUNE,
-                               f"pour voir où il en est, exécutez la cellule {self.cel['suivre']}. Pour préparer le lot suivant : "
-                               f"cellule {self.cel['decider']}."))
+            self._montrer_lot_lance(lot)
             return
         if int(n) < 2:
             raise Arret("un tirage demande au moins 2 combinaisons ; pour une seule, utilisez la saisie à la main")
@@ -393,14 +427,11 @@ class Calage:
     def saisir_lot(self, combinaisons: list, lot: int | None = None):
         """Lot choisi à la main : une ligne par simulation, une valeur par paramètre calé, en unités affichées.
 
-        None garde la valeur actuelle du modèle.
+        None garde le réglage d'origine EGIS.
         """
         cible = self._vague_a_preparer(lot)
         if cible is None:
-            self.montrer_lot(lot)
-            display(af.message(f"Le lot {lot} est déjà lancé : il n'est pas modifié, l'outil vous le montre seulement.", AUCUNE,
-                               f"pour voir où il en est, exécutez la cellule {self.cel['suivre']}. Pour préparer le lot suivant : "
-                               f"cellule {self.cel['decider']}."))
+            self._montrer_lot_lance(lot)
             return
         k, avant = cible
         x, soucis, vus = [], [], {}
@@ -864,7 +895,7 @@ class Calage:
             display(af.message(
                 f"{len(J)} simulations notées : c'est trop peu pour le métamodèle. Il en faut au moins {self._n_min()} pour "
                 f"{len(self.params)} paramètres (2 par paramètre, jamais moins de 10) ; une cinquantaine est conseillée.",
-                "", f"continuez sans lui : passez à la cellule {self.cel['decider']} et choisissez \"resserrer\" ou \"saisir\".", "metamodele"))
+                "", f"continuez sans lui : revenez à la cellule {self.cel['preparer']} pour un nouveau lot, avec METHODE = \"resserrer\" ou \"saisir\".", "metamodele"))
             return None
         if self._cache is None:
             try:
@@ -876,15 +907,17 @@ class Calage:
         return self._cache
 
     def montrer_metamodele(self) -> None:
-        """Une courbe par paramètre, puis les paramètres classés par influence."""
+        """Une courbe par paramètre, puis les paramètres classés par leur effet sur la note devinée."""
         m = self._metamodele()
         if m is None:
             return
         c, km, _ = m
         i = int(np.argmin(c.y))
-        figures.courbes_metamodele(km, self.params, c.U[i], str(c.J.index[i]))
+        cas = str(c.J.index[i])
+        figures.courbes_metamodele(km, self.params, c.U[i], af.nom_en_clair(cas))
         plt.show()
-        display(af.tableau_portees(km.portees, self.params, float(self.r["krigeage"]["portee_max"])))
+        notes = [np.exp(m) for _, m, _ in figures.balayage(km, self.params, c.U[i])]
+        display(af.tableau_effets([(float(m.min()), float(m.max())) for m in notes], self.params, cas))
 
     def montrer_fiabilite(self) -> None:
         """Chaque simulation prédite sans elle, comparée à sa vraie note."""
@@ -896,13 +929,13 @@ class Calage:
         plt.show()
         q2, dedans = cv["q2"], int(round((1 - cv["part_residus_hors_2sigma"]) * len(c.J)))
         avis, suite = (("fiable", "vous pouvez suivre ses conseils") if q2 >= 0.9 else
-                       ("utilisable avec prudence", "comparez ses conseils à ceux des simulations") if q2 >= 0.7 else
+                       ("utilisable avec prudence", "comparez ses conseils aux bornes de la cellule 6.1") if q2 >= 0.7 else
                        ("peu fiable", "ne suivez pas ses conseils, tirez plutôt un nouveau lot"))
         display(af.message(
             f"Le métamodèle est {avis}. Son score de fiabilité (Q²) est de {af.nombre(q2)}. 1 : il devine parfaitement ; au-dessus de "
             f"0,9 : fiable ; de 0,7 à 0,9 : prudence ; en dessous : à ne pas suivre. La barre d'erreur contient la vraie note pour "
             f"{dedans} simulations sur {len(c.J)} (on en attend environ 95 %).",
-            "", f"{suite}. Passez à la cellule {self.cel['decider']}.", "metamodele"))
+            "", f"{suite}. Décidez ensuite : un nouveau lot (cellule {self.cel['preparer']}) ou l'étape 7.", "metamodele"))
 
     @staticmethod
     def _n_bons(n: int, part: float = 0.25) -> int:
@@ -926,14 +959,14 @@ class Calage:
         J, _ = self._notes()
         if len(J) < self._n_min():
             raise Arret(f"{len(J)} simulations notées : c'est trop peu pour les conseils du métamodèle, il en faut au moins {self._n_min()}. "
-                        "Écrivez DECISION = \"resserrer\" pour tirer un nouveau lot")
+                        "Écrivez METHODE = \"resserrer\" pour tirer un nouveau lot")
         c, km, cv = self._metamodele()
         c = copy.copy(c)
         c.plan = avant
         v = ego.proposer_vague(c, km, int(n), copy.deepcopy(self.r))
         if len(v.u) == 0:
             display(af.message("Le métamodèle n'espère plus d'amélioration : le calage peut sans doute s'arrêter là. Aucun lot préparé.",
-                               AUCUNE, "écrivez DECISION = \"arreter\", puis passez à l'étape 7.", "metamodele"))
+                               AUCUNE, "passez à l'étape 7 pour vérifier votre réglage sur une autre période.", "metamodele"))
             return
         meilleure = float(c.J.min())
         self._poser_lot(k, avant, gp.mettre_a_echelle(v.u, self.params), "conseils du métamodèle",
@@ -946,27 +979,9 @@ class Calage:
             dessous=[f"À comparer à la meilleure note obtenue par une simulation : {af.nombre(meilleure)}. Seule la simulation donnera la vraie note."]))
         self._annoncer_lot(k, "conseils du métamodèle")
 
-    def lot_suivant(self, choix: str | None, n: int = 20, bornes: dict | None = None,
-                    combinaisons: list | None = None) -> None:
-        """Applique la décision de l'étape 6."""
-        if choix == "resserrer":
-            self.tirer_lot(n, bornes=bornes or self.bornes_conseillees())
-        elif choix == "conseils":
-            self.lot_conseille(n)
-        elif choix == "saisir":
-            self.saisir_lot(combinaisons or [])
-        elif choix == "arreter":
-            display(af.message("Vous arrêtez le calage. Aucun nouveau lot n'est préparé.", AUCUNE,
-                               "passez à l'étape 7 pour vérifier votre réglage sur une autre période."))
-        elif choix is None:
-            display(af.message("Aucune décision indiquée : aucun nouveau lot n'est préparé.", AUCUNE,
-                               "écrivez votre choix dans DECISION, puis relancez cette cellule."))
-        else:
-            raise Arret(f"DECISION = {choix!r} : écrivez \"resserrer\", \"conseils\", \"saisir\" ou \"arreter\"")
-
     # ------------------------------------------------------------------ 7. Confirmer
     def confirmer(self, combinaison: str | None, periode: dict) -> "Calage":
-        """Prépare la vérification du réglage retenu, et du réglage actuel, sur une autre période."""
+        """Prépare la vérification du réglage retenu, et du réglage d'origine EGIS, sur une autre période."""
         J, _ = self._notes()
         if combinaison is None:
             if not self.fictif:
@@ -989,8 +1004,8 @@ class Calage:
         ligne = self._exiger_plan().set_index("cas").loc[combinaison]
         x = np.array([[float(p["reference"]) for p in self.params], [float(ligne[p["nom"]]) for p in self.params]])
         if np.allclose(x[0], x[1], atol=1e-3):
-            raise Arret("la combinaison retenue est le réglage actuel du modèle : il n'y a rien à confirmer")
-        libelles = ["réglage actuel", f"réglage retenu ({combinaison})"]
+            raise Arret("la combinaison retenue est le réglage d'origine EGIS : il n'y a rien à confirmer")
+        libelles = ["réglage d'origine EGIS (avant calage)", f"réglage retenu ({combinaison})"]
         deja = conf._lance(0)
         if deja and conf._libelles(0) != libelles:
             raise Arret(f"la période « {periode['nom']} » a déjà servi à vérifier un autre {conf._libelles(0)[1]}. Pour vérifier {combinaison}, "
@@ -998,14 +1013,14 @@ class Calage:
         if not deja:
             if conf._en_cours():
                 raise Arret(f"l'outil est en train d'envoyer ces simulations : suivez-les avec la cellule {conf.cel['suivre']}")
-            conf._poser_lot(0, None, x, "confirmation", noms=["confirmation_actuel", "confirmation_retenu"], libelles=libelles)
+            conf._poser_lot(0, None, x, "confirmation", noms=["confirmation_origine", "confirmation_retenu"], libelles=libelles)
         display(af.tableau_simulations(
-            conf._plan(), conf.params, "Les 2 simulations de confirmation : réglage actuel et réglage retenu", libelles=libelles,
+            conf._plan(), conf.params, "Les 2 simulations de confirmation : réglage d'origine EGIS et réglage retenu", libelles=libelles,
             dessus="Valeurs des paramètres que recevra chaque simulation. Ce tableau est à relire, il n'y a rien à y remplir. Les "
                    "résultats viendront à la cellule 7.4."))
         display(af.message(
             "Ces 2 simulations sont déjà lancées : elles ne sont pas modifiées." if deja else
-            f"Confirmation prête : 2 simulations sur la période « {periode['nom']} », l'une avec le réglage actuel du modèle, l'autre avec "
+            f"Confirmation prête : 2 simulations sur la période « {periode['nom']} », l'une avec le réglage d'origine EGIS (avant calage), l'autre avec "
             f"le réglage retenu ({combinaison}).",
             AUCUNE if deja else "aucune simulation n'est encore lancée.",
             f"suivez-les avec la cellule {conf.cel['suivre']}." if deja else
@@ -1016,14 +1031,14 @@ class Calage:
         return conf
 
     def bilan_confirmation(self) -> None:
-        """Réglage actuel et réglage retenu, côte à côte, sur la période de confirmation."""
+        """Réglage d'origine EGIS et réglage retenu, côte à côte, sur la période de confirmation."""
         if not self._lance(0):
             raise Arret(f"les 2 simulations de confirmation ne sont pas lancées : exécutez d'abord la cellule {self.cel['lancer']}")
         self._calculer()
         J, detail = self._notes()
         cas = list(self._exiger_plan()["cas"])
         attente = [c for c in cas if c not in J.index]
-        display(af.tableau("Confirmation : réglage actuel et réglage retenu", pd.DataFrame([{
+        display(af.tableau("Confirmation : réglage d'origine EGIS et réglage retenu", pd.DataFrame([{
             "Réglage": n, "Simulation": c, "Note J": af.nombre(J[c]) if c in J.index else "pas encore de résultat",
             **{f"Note {af.NOMS_TRONCONS.get(t, t)}": af.nombre(detail.at[c, t]) if c in J.index else "" for t in detail.columns},
             "Fichiers": self._fichiers(c),
@@ -1039,13 +1054,13 @@ class Calage:
         a, b = J[cas[0]], J[cas[1]]
         mieux = b < a
         display(af.message(
-            f"Votre réglage {'fait mieux' if mieux else 'ne fait pas mieux'} que le réglage actuel sur cette période "
+            f"Votre réglage {'fait mieux' if mieux else 'ne fait pas mieux'} que le réglage d'origine EGIS sur cette période "
             f"(note {af.nombre(b)} contre {af.nombre(a)}). Ses erreurs sont, en moyenne, "
             f"{'dans les seuils visés' if b <= 1 else 'encore au-dessus des seuils visés'} (note J {'de 1 ou moins' if b <= 1 else 'supérieure à 1'}).",
             AUCUNE,
             ("lisez le détail ci-dessous. Si le réglage vous convient, passez à la cellule 7.5 pour le remettre dans GitLab. "
              "L'outil ne le fait pas tout seul." if mieux else
-             "essayez une autre simulation bien notée (cellule 7.1, avec un autre nom de période), ou revenez à la cellule 6.4 pour préparer un "
+             "essayez une autre simulation bien notée (cellule 7.1, avec un autre nom de période), ou revenez à la cellule 2.1 pour préparer un "
              "nouveau lot."), self.genre))
         self._detail(cas[1], "Réglage retenu, marégraphe par marégraphe")
         err = self._erreurs()

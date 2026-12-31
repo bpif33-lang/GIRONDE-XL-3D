@@ -50,7 +50,7 @@ groupes_frottement:
     abrege: "Rugosité Z2"
     unite: mm
     maregraphes: [Richard, Lamena]
-    origine_bornes: "10 fois moins à 10 fois plus que la valeur actuelle ; proposition à valider"
+    origine_bornes: "10 fois moins à 10 fois plus que le réglage d'origine EGIS ; proposition à valider"
     zones: [KF2]                      # Gironde aval ; marégraphes : Richard, Lamena
     type: valeur                      # log10(ks) appliqué à la zone
     echelle: log10
@@ -61,7 +61,7 @@ groupes_frottement:
     abrege: "Rugosité Z3"
     unite: mm
     maregraphes: [Pauillac]
-    origine_bornes: "10 fois moins à 10 fois plus que la valeur actuelle ; proposition à valider"
+    origine_bornes: "10 fois moins à 10 fois plus que le réglage d'origine EGIS ; proposition à valider"
     zones: [KF3]                      # Gironde moyenne ; marégraphe : Pauillac
     type: valeur
     echelle: log10
@@ -72,7 +72,7 @@ groupes_frottement:
     abrege: "Rugosité Z4"
     unite: mm
     maregraphes: [Fort-Médoc, Le Marquis]
-    origine_bornes: "annexe B du CCP ; le fond actuel est déjà presque lisse, on ne descend pas plus bas"
+    origine_bornes: "annexe B du CCP ; le réglage d'origine EGIS est déjà presque lisse, on ne descend pas plus bas"
     zones: [KF4]                      # Gironde amont ; marégraphes : Fort-Médoc, Le Marquis
     type: valeur
     echelle: log10
@@ -83,7 +83,7 @@ groupes_frottement:
     abrege: "Rugosité\nZ5-Z7-Z8"
     unite: mm
     maregraphes: [Bordeaux]
-    origine_bornes: "annexe B du CCP ; le fond actuel est déjà presque lisse, on ne descend pas plus bas"
+    origine_bornes: "annexe B du CCP ; le réglage d'origine EGIS est déjà presque lisse, on ne descend pas plus bas"
     zones: [KF5, KF7, KF8]            # Dordogne aval et Garonne ; marégraphe : Bordeaux (Z7)
     type: valeur
     echelle: log10
