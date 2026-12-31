@@ -24,7 +24,7 @@ completude_min: 0.95           # part minimale de données présentes à chaque 
 propositions_par_classe: 3     # nombre d'épisodes proposés par classe (sans recouvrement)
 
 exclure:                       # périodes à ne pas proposer (dates UTC)
-  - {debut: 2026-02-08, fin: 2026-02-28, motif: "validation : tempêtes Nils et Pedro"}
+  - {debut: 2026-02-08, fin: 2026-02-28, motif: "période exclue du calage"}
 
 dossier_cache: donnees         # téléchargements gardés ici (relatif au dépôt) : pas de second
                                # téléchargement si on relance avec d'autres réglages
