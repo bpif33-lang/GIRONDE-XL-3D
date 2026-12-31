@@ -19,7 +19,7 @@ options de la ligne de commande, si on les donne, l'emportent.
 Exemples :
   # plan initial (vague 0) et dossiers de cas
   python plan/generer_plan.py --modele /chemin/vers/GIRONDE-XL-3D
-  # dossiers de cas d'une vague EGO déjà ajoutée à plan.csv par le notebook boucle_ego
+  # dossiers de cas d'une vague EGO déjà ajoutée à plan.csv par le notebook interne/boucle_ego
   python plan/generer_plan.py --vague 1 --modele /chemin/vers/GIRONDE-XL-3D
 """
 from __future__ import annotations

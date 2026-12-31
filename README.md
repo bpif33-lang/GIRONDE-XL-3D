@@ -13,7 +13,7 @@ validation par TELEMAC. Références : Zaoui et al. 2019 ; Goeury et al. 2020.
 |---|---|
 | `config/` | `parametres.yaml` (quoi caler : paramètres, bornes), `critere.yaml` (critère J), `calage.yaml` (réglages d'une campagne : plan initial, vagues EGO, arrêt, krigeage) |
 | `plan/` | Générateur de plan d'expériences (hypercube latin), écriture des cas TELEMAC, lecture des réglages, orchestrateur LISOS |
-| `notebooks/` | `prise_en_main.ipynb` : le notebook de travail, qui conduit un calage en sept étapes sans terminal (réglé pour une vraie campagne ; `DEMONSTRATION = True` donne des résultats fictifs). `boucle_ego.ipynb` : version détaillée des lots conseillés, pour les campagnes menées en commandes. `pilote.py` enchaîne les outils ; les autres `.py` sont leurs modules |
+| `notebooks/` | `prise_en_main.ipynb` : le notebook de travail, qui conduit un calage en sept étapes sans terminal (réglé pour une vraie campagne ; `DEMONSTRATION = True` donne des résultats fictifs). `interne/boucle_ego.ipynb` : réservé au GPMB, inutile pour un calage ; version détaillée des lots conseillés, pour les campagnes menées en commandes. `pilote.py` enchaîne les outils ; les autres `.py` sont leurs modules |
 | `campagnes/` | Une campagne par dossier : plan, référence du modèle, erreurs, métamodèle |
 
 ## Lien avec le modèle
@@ -28,7 +28,7 @@ changent que si le paramétrage lui-même change (par exemple de nouvelles zones
 1. Fiche des paramètres → 2. plan (hypercube latin) → 3. simulations TELEMAC sur JNDF →
 4. évaluation des erreurs → 5. métamodèle et vagues EGO (retour en 3) → 6. validation par TELEMAC.
 
-Les étapes 3 à 5 se répètent par vagues avec `notebooks/boucle_ego.ipynb` : le notebook propose les cas
+Les étapes 3 à 5 se répètent par vagues avec `notebooks/interne/boucle_ego.ipynb` : le notebook propose les cas
 d'une vague, puis `python plan/orchestrateur.py --vague <k> --oui` les lance sur LISOS (un commit par cas,
 écrit directement dans le projet GitLab du modèle, sans copie locale ; son webhook déclenche la simulation), récupère chaque résultat dès
 qu'il apparaît (`lisos-download`) et fait le bilan des cas reçus et manquants. Sans `--oui`,
