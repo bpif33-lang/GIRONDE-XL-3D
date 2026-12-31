@@ -63,6 +63,7 @@ class Contexte:
     t_lancement: float
     t_scrutation: float
     delai_max_s: float
+    outils: object = None    # essais de salinité : remplace la lecture du modèle et l'écriture des simulations
 
     @classmethod
     def depuis_reglages(cls, r: dict, fiche: dict, campagne: str) -> "Contexte":
@@ -97,6 +98,8 @@ def horodatage() -> str:
 # ---------------------------------------------------------------------------
 def verifier_depot(ctx: Contexte) -> None:
     """Contrôle l'accès au projet GitLab, puis lit les fichiers du modèle dont les simulations ont besoin."""
+    if ctx.outils:
+        return ctx.outils.verifier_depot(ctx)
     ctx.depot.controler()
     m = ctx.fiche["modele"]
     cas = ctx.depot.lire(m["fichier_cas"])
@@ -114,6 +117,8 @@ def verifier_depot(ctx: Contexte) -> None:
 
 def fichiers_cas(ctx: Contexte, cas: str) -> dict[str, bytes]:
     """Fichiers d'une simulation, par chemin dans le projet GitLab : .cas, Fortran, forçages de la période."""
+    if ctx.outils:
+        return ctx.outils.fichiers_cas(ctx, cas)
     source, m = ctx.dossier / "cas" / cas, ctx.fiche["modele"]
     sortie = {c: (source / Path(c).name).read_bytes() for c in (m["sous_programme_frottement"], m["fichier_cas"])}
     for f in gp.fichiers_forcage(sortie[m["fichier_cas"]].decode("latin-1")):
@@ -235,6 +240,8 @@ def bilan(j: pd.DataFrame) -> str:
 def preparer(ctx: Contexte, k: int) -> list[str]:
     """Simulations de la vague k (jeu de paramètres × épisode) ; écrit les dossiers de celles
     qui ne sont pas lancées (avant tout commit)."""
+    if ctx.outils:
+        return ctx.outils.preparer(ctx, k)
     plan = pd.read_csv(ctx.dossier / "plan.csv")
     vague = plan[plan["vague"] == k]
     if vague.empty:

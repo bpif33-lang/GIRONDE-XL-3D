@@ -109,6 +109,8 @@ def carte_zones() -> None:
 
 
 class Calage:
+    SCRIPT = "orchestrateur.py"      # programme lancé en arrière-plan ; la feuille de salinité a le sien
+
     # ------------------------------------------------------------------ 1. Régler
     def __init__(self, nom: str, periodes: list[dict], *, fictif: bool = False,
                  parametres: list[str] | None = None, projet_gitlab: str | int | None = None, branche: str | None = None,
@@ -280,7 +282,7 @@ class Calage:
             commande = Path(f"/proc/{pid}/cmdline").read_bytes().decode(errors="replace")
         except OSError:
             return None
-        return (pid, k) if "orchestrateur.py" in commande and self.nom in commande.split("\0") else None
+        return (pid, k) if self.SCRIPT in commande and self.nom in commande.split("\0") else None
 
     # ------------------------------------------------------------------ 2. Préparer un lot
     def _vague_a_preparer(self, lot: int | None) -> tuple[int, pd.DataFrame | None] | None:
@@ -623,7 +625,7 @@ class Calage:
         self._verifier_forcages(ctx.modele)
         journal = self.dossier / f"lancement_lot_{k + 1}.log"
         with open(journal, "a", encoding="utf-8") as sortie:
-            p = subprocess.Popen([sys.executable, "-u", str(RACINE / "plan" / "orchestrateur.py"), "--campagne", self.nom,
+            p = subprocess.Popen([sys.executable, "-u", str(RACINE / "plan" / self.SCRIPT), "--campagne", self.nom,
                                   "--vague", str(k), "--reglages", str(self.f_reglages), "--fiche", str(self.f_fiche),
                                   "--oui"], stdout=sortie, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                  cwd=RACINE, start_new_session=True)
