@@ -12,8 +12,10 @@ validation par TELEMAC. Références : Zaoui et al. 2019 ; Goeury et al. 2020.
 | Dossier | Contenu |
 |---|---|
 | `config/` | `parametres.yaml` (quoi caler : paramètres, bornes), `critere.yaml` (critère J), `calage.yaml` (réglages d'une campagne : plan initial, vagues EGO, arrêt, krigeage) |
+| `accueil/` | `00_ACCUEIL.ipynb` : la page de départ, à placer à la racine du JupyterHub |
+| `download-forcing/` | Feuilles à placer dans le dossier `download-forcing` du JupyterHub : `calage-download-forcing.ipynb` (forçages, copie sans aucune clé) et `debits_archives_hydroportail.ipynb` (débits d'une période commencée il y a plus de 30 jours). L'outil lui-même a son propre dépôt GitLab |
 | `plan/` | Générateur de plan d'expériences (hypercube latin), écriture des cas TELEMAC, lecture des réglages, orchestrateur LISOS |
-| `notebooks/` | `prise_en_main.ipynb` : le notebook de travail, qui conduit un calage en sept étapes sans terminal (réglé pour une vraie campagne ; `DEMONSTRATION = True` donne des résultats fictifs). `interne/boucle_ego.ipynb` : réservé au GPMB, inutile pour un calage ; version détaillée des lots conseillés, pour les campagnes menées en commandes. `reception.ipynb` : contrôle d'une simulation déjà faite avec le modèle livré (outil d'aide, ne vaut pas réception) ; son code est dans `reception.py`, et `demo_reception.py` fournit les données fictives. `test_signal_de_vie.ipynb` : essai interne au GPMB. `pilote.py` enchaîne les outils ; les autres `.py` sont leurs modules |
+| `notebooks/` | `01_calage_hydraulique.ipynb` : le notebook de travail, qui conduit un calage en sept étapes sans terminal (réglé pour une vraie campagne ; `DEMONSTRATION = True` donne des résultats fictifs). `interne/boucle_ego.ipynb` : réservé au GPMB, inutile pour un calage ; version détaillée des lots conseillés, pour les campagnes menées en commandes. `03_reception.ipynb` : contrôle d'une simulation déjà faite avec le modèle livré (outil d'aide, ne vaut pas réception) ; son code est dans `reception.py`, et `demo_reception.py` fournit les données fictives. `test_signal_de_vie.ipynb` : essai interne au GPMB. `pilote.py` enchaîne les outils ; les autres `.py` sont leurs modules |
 | `campagnes/` | Une campagne par dossier : plan, référence du modèle, erreurs, métamodèle |
 
 ## Lien avec le modèle

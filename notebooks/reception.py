@@ -1,6 +1,6 @@
 """Réception du modèle : lit une simulation déjà faite sur LISOS et la contrôle, sans rien lancer ni rien écrire dans GitLab.
 
-Utilisé par reception.ipynb. Une simulation est donnée (la dernière de l'étude LISOS de réception) ; tout le reste en est
+Utilisé par 03_reception.ipynb. Une simulation est donnée (la dernière de l'étude LISOS de réception) ; tout le reste en est
 déduit : période, durée, conditions d'entrée, fond, précision, salinité.
 
 Les calculs d'indicateurs sont ceux du calage (plan/calculer_erreurs.py) : mêmes formules, mêmes mesures du SHOM.

@@ -1,4 +1,4 @@
-"""Simulation fictive pour s'entraîner avec reception.ipynb : ni GitLab, ni LISOS, ni SHOM ne sont contactés.
+"""Simulation fictive pour s'entraîner avec 03_reception.ipynb : ni GitLab, ni LISOS, ni SHOM ne sont contactés.
 
 Le maillage est un extrait du vrai, autour des marégraphes ; les niveaux et la salinité sont inventés.
 """
